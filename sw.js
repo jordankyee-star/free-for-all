@@ -1,5 +1,5 @@
 // Free For All offline support: fresh files when online, the saved copy when offline.
-const CACHE = 'ffa-v4';
+const CACHE = 'ffa-v5';
 const SHELL = ['./', './index.html', './content.js', './hints.js', './logic.js', './app.js', './manifest.webmanifest',
   './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png', './icons/favicon-64.png'];
 

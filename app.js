@@ -34,11 +34,11 @@ const RULES = {
     'Catch the imposter and the crew wins, unless the imposter then guesses the secret word. Pick the wrong person and the imposter wins.'
   ], tip: 'Hints: by default the imposter gets a related word, like “Italian” for Pizza. You can switch to just the category, no hint, or Undercover, where the imposter gets a similar word and has no idea they are the odd one out.' },
   vibe: { title: 'How to play Vibe Check', steps: [
-    'Each round one clue giver secretly sees a scale between two opposites, like Cold to Hot, and where a hidden target sits on it.',
+    'Each round, one clue giver holds down the bar to secretly see where a hidden target sits between two opposites, like Cold and Hot. Let go and it hides again.',
     'They give one clue that lands on that spot. Target near Hot? Maybe "hot sauce". Just past the middle? Maybe "bath water".',
     'Everyone else talks it over and drags the marker to where they think the target is.',
     'Lock it in to reveal. The center of the target scores 4, then 3, 2 and 1 as you get further out.'
-  ], tip: 'With two teams, teams take turns. Most points after the last round wins.' },
+  ], tip: 'Add player names and the app picks the clue giver each round. With two teams, players are split between the teams, teams take turns, and most points wins.' },
   bid: { title: 'How to play Bid Draft', steps: [
     'Everyone starts with the same budget. Cards from the category come up one at a time.',
     'Bid out loud, auction style. When the bidding stops, tap the winner, set the price and hit Sold.',
@@ -222,6 +222,7 @@ function after() {
     if (g.mode === 'vibe' && g.phase === 'guess') bindScale();
     if (g.mode === 'head' && (g.phase === 'count' || g.phase === 'play' || g.phase === 'end')) bindStage();
     if (g.mode === 'imp' && (g.phase === 'deal' || g.phase === 'peekcard')) bindHold();
+    if (g.mode === 'vibe' && g.phase === 'clue') bindPeek();
   }
 }
 
@@ -363,13 +364,22 @@ A.impImps = v => {
   S.cfg.imp.imps = L.clamp(Math.min(S.cfg.imp.imps, maxI) + Number(v), 1, maxI); saveCfg(); render();
 };
 A.catSheet = v => { const p = v.split(':'); S.modal = { t: 'cats', mode: p[0], letter: p[1] }; render(); };
+const choiceBtn = (path, o, cur) => { const on = o[0] === cur; return `<button class="choice${on ? ' on' : ''}" role="radio" aria-checked="${on}" data-a="opt" data-v="${path}:${o[0]}"><span class="radio" aria-hidden="true"></span><span><b>${o[1]}</b><small>${o[2]}</small></span></button>`; };
+const VIBE_MODES = [
+  [false, 'Everyone together', 'One team, one score. See how in sync your group is.'],
+  [true, 'Two teams', 'Teams take turns giving clues. Most points wins.']
+];
 SETUP.vibe = () => {
-  const cfg = S.cfg.vibe;
+  const cfg = S.cfg.vibe, p = S.players, r0 = p.filter((_, i) => i % 2 === 0), r1 = p.filter((_, i) => i % 2 === 1);
+  const split = !cfg.teams ? '' : `<div class="tsplit">
+      <div><input type="text" id="vb-t1" data-bind="t1" maxlength="14" value="${esc(cfg.t1)}" aria-label="Team 1 name"><span>${r0.length ? esc(r0.join(', ')) : 'Add players below'}</span></div>
+      <div><input type="text" id="vb-t2" data-bind="t2" maxlength="14" value="${esc(cfg.t2)}" aria-label="Team 2 name"><span>${r1.length ? esc(r1.join(', ')) : 'Add players below'}</span></div></div>
+    ${p.length >= 2 ? '<div class="row" style="margin-top:10px"><button class="btn sm" data-a="shufflePlayers">Shuffle teams</button></div>' : ''}`;
   return top('Vibe Check', 'vibe')
-    + `<div class="scale">${zones(72)}<div class="ticks"></div>${needle(65)}</div><div class="ends"><span class="end">Cold</span><span class="end r">Hot</span></div><p class="lead" style="margin:10px 0 18px">Example: the clue “bath water” landed close to the target.</p>`
-    + panel('Play as', '', seg('vibe.teams', [[false, 'One big team'], [true, 'Two teams']])
-      + (cfg.teams ? `<label for="vb-t1">Team names</label><div class="row"><input type="text" id="vb-t1" data-bind="t1" maxlength="14" value="${esc(cfg.t1)}" aria-label="Team 1 name" style="flex:1 1 8em"><input type="text" id="vb-t2" data-bind="t2" maxlength="14" value="${esc(cfg.t2)}" aria-label="Team 2 name" style="flex:1 1 8em"></div>` : ''))
+    + `<div class="spec" aria-hidden="true">${specEnds('Cold', 'Hot')}<div class="scale">${zones(72)}<div class="ticks"></div>${needle(68)}</div></div><p class="lead" style="margin:12px 0 18px">Example: the clue “bath water” landed 4 away for 3 points.</p>`
+    + panel('How you’re playing', '', `<div class="choices" role="radiogroup" aria-label="How you’re playing">${VIBE_MODES.map(o => choiceBtn('vibe.teams', o, !!cfg.teams)).join('')}</div>${split}`)
     + panel('Length', '', cfg.teams ? seg('vibe.trounds', [[3, '3 turns each'], [5, '5 each'], [7, '7 each']]) : seg('vibe.rounds', [[5, '5 rounds'], [8, '8 rounds'], [10, '10 rounds']]))
+    + panel('Players', 'optional, so the app picks each clue giver', playerEditor())
     + cta('vibeStart', 'Start', '');
 };
 SETUP.bid = () => {
@@ -597,11 +607,31 @@ function vbDeal() {
   if (u.indexOf(idx) < 0) { u.push(idx); store.set('used', S.used); }
 }
 A.vibeStart = () => {
-  const cfg = S.cfg.vibe;
+  const cfg = S.cfg.vibe, p = S.players.slice();
   stopTimers();
-  S.g = { mode: 'vibe', teams: !!cfg.teams, names: [cfg.t1 || 'Team 1', cfg.t2 || 'Team 2'], turns: cfg.teams ? cfg.trounds * 2 : cfg.rounds, turn: 0, scores: [0, 0], deck: vbOrder(), di: 0, card: null, target: 50, guess: 50, clue: '', phase: 'pass', last: null };
+  S.g = {
+    mode: 'vibe', teams: !!cfg.teams, names: [cfg.t1 || 'Team 1', cfg.t2 || 'Team 2'],
+    players: p, rosters: [p.filter((_, i) => i % 2 === 0), p.filter((_, i) => i % 2 === 1)],
+    turns: cfg.teams ? cfg.trounds * 2 : cfg.rounds, turn: 0, scores: [0, 0], hist: [],
+    deck: vbOrder(), di: 0, card: null, target: 50, guess: 50, clue: '', phase: 'pass', last: null, peeked: false
+  };
   vbDeal(); S.mode = 'vibe'; go('game');
 };
+const specEnds = (l, r) => `<div class="spec-ends"><span class="se l">← ${esc(l)}</span><span class="se r">${esc(r)} →</span></div>`;
+// Clue givers take turns in roster order; with two teams, each team rotates through its own players.
+function vbGiver() {
+  const g = S.g, p = g.players || [];
+  if (!p.length) return null;
+  if (!g.teams) return p[g.turn % p.length];
+  const r = (g.rosters || [[], []])[g.turn % 2];
+  return r.length ? r[Math.floor(g.turn / 2) % r.length] : null;
+}
+function vbTrack() {
+  const g = S.g, hist = g.hist || [];
+  const dot = i => { const h = hist[i]; return h ? `<span class="tk p${h.pts}">${h.pts}</span>` : `<span class="tk${i === g.turn && g.phase !== 'end' ? ' now' : ''}"></span>`; };
+  if (!g.teams) return `<div class="track-row"><div class="track" aria-label="Points each round">${Array.from({ length: g.turns }, (_, i) => dot(i)).join('')}</div><b>${g.scores[0]}</b></div>`;
+  return [0, 1].map(t => `<div class="track-row${g.phase !== 'end' && g.turn % 2 === t ? ' on' : ''}"><span class="tr-name">${esc(g.names[t])}</span><div class="track">${Array.from({ length: g.turns / 2 }, (_, k) => dot(k * 2 + t)).join('')}</div><b>${g.scores[t]}</b></div>`).join('');
+}
 function zones(t) {
   let h = '';
   for (let i = L.VIBE_BANDS.length - 1; i >= 0; i--) {
@@ -612,37 +642,89 @@ function zones(t) {
   return h + marks.filter(m => m[0] >= 2 && m[0] <= 98).map(m => `<span class="zn" style="left:${m[0]}%">${m[1]}</span>`).join('');
 }
 const needle = v => `<div class="needle" id="vb-needle" style="left:${v}%"><span class="knob"></span></div>`;
-function vbRound() {
-  const g = S.g;
-  return g.teams ? `Round ${Math.floor(g.turn / 2) + 1} of ${g.turns / 2} · ${g.names[g.turn % 2]}` : `Round ${g.turn + 1} of ${g.turns}`;
-}
-function vbBoard() {
-  const g = S.g;
-  if (!g.teams) return `<p class="score-line">Score: ${g.scores[0]} of ${g.turns * 4} possible</p>`;
-  return `<div class="teamsb">${[0, 1].map(t => `<div class="tb ${g.phase !== 'end' && g.turn % 2 === t ? 'on' : ''}"><span>${esc(g.names[t])}</span><b>${g.scores[t]}</b></div>`).join('')}</div>`;
-}
+const VB_TIP = 'Got it? Say or type your clue, then hand the phone over.';
 GAME.vibe = () => {
-  const g = S.g, head = gtop('Vibe Check'), l = g.card[0], r = g.card[1];
-  const ends = `<div class="ends"><span class="end">${esc(l)}</span><span class="end r">${esc(r)}</span></div>`;
-  if (g.phase === 'pass') return head + `<div class="stage"><p class="kick">${esc(vbRound())}</p><h2 class="huge">${g.teams ? esc(g.names[g.turn % 2]) + ', pick a clue giver' : 'Pick a clue giver'}</h2><p class="lead">Hand them the phone. Everyone else, eyes off the screen.</p><button class="btn big go" data-a="vbClue">I'm the clue giver</button>${vbBoard()}</div>`;
-  if (g.phase === 'clue') return head + `<div class="stage"><p class="kick">Only the clue giver looks · ${esc(vbRound())}</p><div class="scale">${zones(g.target)}<div class="ticks"></div></div>${ends}
-    <div class="row c"><button class="btn ghost sm" data-a="vbNew">Different card</button></div>
-    <section class="panel"><label for="vb-clue" style="margin-top:0">Your clue</label><input type="text" id="vb-clue" data-bind="clue" maxlength="60" value="${esc(g.clue)}" placeholder="Type it, or just say it out loud" autocomplete="off" enterkeyhint="done"><p class="note">One clue that lands on the 4, somewhere between “${esc(l)}” and “${esc(r)}”.</p></section>
-    <button class="btn big go" data-a="vbHide">Hide the target</button></div>`;
-  if (g.phase === 'guess') return head + `<div class="stage"><p class="kick">${esc(vbRound())} · Everyone guesses</p><h2 class="huge">${g.clue ? '“' + esc(g.clue) + '”' : 'What was the clue?'}</h2>
-    <div class="scale live" id="vb-scale" role="slider" tabindex="0" aria-label="Your guess" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${g.guess}"><div class="ticks"></div>${needle(g.guess)}</div>${ends}
-    <p class="lead">Drag the marker to where you think the target is.</p><button class="btn big go" data-a="vbLock">Lock it in</button></div>`;
+  const g = S.g, head = gtop('Vibe Check'), l = g.card[0], r = g.card[1], giver = vbGiver(), gv = giver ? esc(giver) : '';
+  const ends = specEnds(l, r);
+  const round = g.teams ? `Round ${Math.floor(g.turn / 2) + 1} of ${g.turns / 2}` : `Round ${g.turn + 1} of ${g.turns}`;
+  const team = g.teams ? ` <span class="tchip">${esc(g.names[g.turn % 2])}</span>` : '';
+  if (g.phase === 'pass') {
+    return head + `<div class="stage"><div class="vb-board">${vbTrack()}</div>
+      <p class="kick">${round}${team}</p>
+      <h2 class="huge">${giver ? gv + ' gives the clue' : g.teams ? esc(g.names[g.turn % 2]) + ', pick a clue giver' : 'Pick a clue giver'}</h2>
+      <p class="lead">${giver ? `Hand the phone to <b>${gv}</b>. Everyone else, look away.` : 'Hand them the phone. Everyone else, look away.'}</p>
+      <button class="btn big go" data-a="vbClue">${giver ? `I'm ${gv}. Show me the card` : "I'm the clue giver"}</button></div>`;
+  }
+  if (g.phase === 'clue') {
+    return head + `<div class="stage"><p class="kick">${round} · Only ${giver ? gv : 'the clue giver'} looks</p>
+      <div class="spec">${ends}<div class="scale peek" id="vb-peek" role="button" tabindex="0" aria-label="Hold to see the target">${zones(g.target)}<div class="ticks"></div><div class="cover" aria-hidden="true"><span>Hold to see the target</span></div></div></div>
+      <p class="lead c" id="vb-tip">${g.peeked ? VB_TIP : 'Hold the bar to peek at the target. Let go and it hides again.'}</p>
+      <div class="vb-after" id="vb-after"${g.peeked ? '' : ' hidden'}><section class="panel"><label for="vb-clue" style="margin-top:0">Your clue</label><input type="text" id="vb-clue" data-bind="clue" maxlength="60" value="${esc(g.clue)}" placeholder="Type it, or just say it out loud" autocomplete="off" enterkeyhint="done"><p class="note">One clue that sits right on the 4, somewhere between “${esc(l)}” and “${esc(r)}”.</p></section>
+        <button class="btn big go" data-a="vbHide">Done. Hand it over</button></div>
+      <div class="row c"><button class="btn ghost sm" data-a="vbNew">Different card</button></div></div>`;
+  }
+  if (g.phase === 'guess') {
+    return head + `<div class="stage"><p class="kick">${round} · ${giver ? 'Everyone but ' + gv + ' guesses' : 'Everyone guesses'}</p>
+      <h2 class="huge">${g.clue ? '“' + esc(g.clue) + '”' : giver ? `Listen to ${gv}'s clue` : 'Listen to the clue'}</h2>
+      <div class="spec">${ends}<div class="scale live" id="vb-scale" role="slider" tabindex="0" aria-label="Your guess" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${g.guess}"><div class="ticks"></div>${needle(g.guess)}</div></div>
+      <p class="lead c">Drag the marker. Talk it out, then lock it in.</p><button class="btn big go" data-a="vbLock">Lock it in</button></div>`;
+  }
   if (g.phase === 'reveal') {
     const s = g.last;
-    return head + `<div class="stage"><p class="kick">${esc(vbRound())}${g.clue ? ' · “' + esc(g.clue) + '”' : ''}</p><div class="scale">${zones(g.target)}<div class="ticks"></div>${needle(g.guess)}</div>${ends}
-      <div class="bigcard pop result"><p class="word">+${s.pts}</p><p class="lbl" style="font-size:20px;color:var(--ink)">${esc(s.label)}</p></div>${vbBoard()}
+    return head + `<div class="stage"><p class="kick">${round}${g.clue ? ' · “' + esc(g.clue) + '”' : ''}</p>
+      <div class="spec">${ends}<div class="scale reveal">${zones(g.target)}<div class="ticks"></div>${needle(g.guess)}</div></div>
+      <div class="vb-result p${s.pts} pop"><b>+${s.pts}</b><span>${esc(s.label)}<small>${s.d === 0 ? 'Right on it' : s.d + ' away'}</small></span></div>
+      <div class="vb-board">${vbTrack()}</div>
       <button class="btn big go" data-a="vbNext">${g.turn + 1 >= g.turns ? 'See the final score' : 'Next round'}</button></div>`;
   }
-  let title, sub;
-  if (g.teams) { const a = g.scores[0], b = g.scores[1]; title = a === b ? "It's a tie!" : esc(g.names[a > b ? 0 : 1]) + ' takes it!'; sub = `${a} to ${b}`; }
-  else { title = plural(g.scores[0], 'point'); sub = L.vibeRating(g.scores[0], g.turns); }
-  return head + `<div class="stage"><div class="bigcard pop"><p class="lbl">Final score</p><p class="word">${title}</p><p class="cat">${esc(sub)}</p></div>${vbBoard()}<button class="btn big go" data-a="vibeStart">Play again</button><button class="btn ghost" data-a="setup" data-v="vibe">Change settings</button></div>`;
+  let cls, title, sub;
+  if (g.teams) {
+    const a = g.scores[0], b = g.scores[1];
+    cls = a === b ? 'mid' : 'good'; title = a === b ? "It's a tie!" : esc(g.names[a > b ? 0 : 1]) + ' wins!'; sub = `${Math.max(a, b)} to ${Math.min(a, b)}`;
+  } else {
+    const p = g.scores[0] / (4 * g.turns);
+    cls = p >= 0.55 ? 'good' : p >= 0.3 ? 'mid' : 'bad'; title = plural(g.scores[0], 'point'); sub = esc(L.vibeRating(g.scores[0], g.turns));
+  }
+  const hist = g.hist || [], best = hist.reduce((b, h) => (h && h.clue && h.pts > 0 && (!b || h.pts > b.pts) ? h : b), null);
+  const recap = hist.map(h => `<li><span class="rk p${h.pts}">+${h.pts}</span><span><b>${esc(h.card[0])} ↔ ${esc(h.card[1])}</b><small>${h.clue ? '“' + esc(h.clue) + '”' : 'Clue said out loud'}${h.giver ? ' · ' + esc(h.giver) : ''}</small></span></li>`).join('');
+  return head + `<div class="stage"><div class="verdict ${cls} pop"><p class="v-head">${title}</p><p class="v-sub">${sub}</p></div>
+    <div class="vb-board">${vbTrack()}</div>
+    ${best ? `<div class="award">Best clue<b>“${esc(best.clue)}”${best.giver ? ' by ' + esc(best.giver) : ''}</b></div>` : ''}
+    <section class="panel"><h3>Every round</h3><ol class="recap">${recap}</ol></section>
+    <button class="btn big go" data-a="vibeStart">Play again</button><button class="btn ghost" data-a="setup" data-v="vibe">Change settings</button></div>`;
 };
+/* Hold to peek: the target shows only while the clue giver holds the bar. */
+function hideVbPeek() { const el = document.getElementById('vb-peek'); if (el) el.classList.remove('show'); }
+function bindPeek() {
+  const el = document.getElementById('vb-peek');
+  if (!el) return;
+  let pid = null;
+  const show = () => {
+    el.classList.add('show'); SFX.flip(); haptic(15);
+    const g = S.g;
+    if (g && !g.peeked) {
+      g.peeked = true;
+      const a = document.getElementById('vb-after'), t = document.getElementById('vb-tip');
+      if (a) a.hidden = false;
+      if (t) t.textContent = VB_TIP;
+    }
+  };
+  const hide = () => { pid = null; hideVbPeek(); };
+  el.addEventListener('pointerdown', e => {
+    if (pid != null) return;
+    pid = e.pointerId; e.preventDefault(); audioUnlock();
+    try { el.setPointerCapture(e.pointerId); } catch (err) { /* synthetic pointer */ }
+    show();
+  });
+  const end = e => { if (e.pointerId === pid) hide(); };
+  ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(ev => el.addEventListener(ev, end));
+  el.addEventListener('contextmenu', e => e.preventDefault());
+  el.addEventListener('keydown', e => { if ((e.key === ' ' || e.key === 'Enter') && !e.repeat) { e.preventDefault(); show(); } });
+  el.addEventListener('keyup', e => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); hide(); } });
+  el.addEventListener('blur', hide);
+}
+window.addEventListener('blur', hideVbPeek);
+document.addEventListener('visibilitychange', () => { if (document.hidden) hideVbPeek(); });
 function bindScale() {
   const s = document.getElementById('vb-scale');
   if (!s) return;
@@ -656,18 +738,21 @@ function bindScale() {
     e.preventDefault(); show(L.clamp(S.g.guess + d * (e.shiftKey ? 10 : 1), 0, 100));
   });
 }
-A.vbClue = () => { S.g.phase = 'clue'; render(); };
-A.vbNew = () => { vbDeal(); S.g.clue = ''; render(); };
-A.vbHide = () => { const g = S.g, inp = document.getElementById('vb-clue'); if (inp) g.clue = inp.value.trim(); g.guess = 50; g.phase = 'guess'; render(); };
+A.vbClue = () => { const g = S.g; g.phase = 'clue'; g.peeked = false; render(); window.scrollTo(0, 0); };
+A.vbNew = () => { const g = S.g; vbDeal(); g.clue = ''; g.peeked = false; render(); };
+A.vbHide = () => { const g = S.g, inp = document.getElementById('vb-clue'); if (inp) g.clue = inp.value.trim(); g.guess = 50; g.phase = 'guess'; render(); window.scrollTo(0, 0); };
 A.vbLock = () => {
   const g = S.g, s = L.vibeScore(g.target, g.guess);
-  g.last = s; g.scores[g.teams ? g.turn % 2 : 0] += s.pts; g.phase = 'reveal'; render();
+  g.last = s; g.scores[g.teams ? g.turn % 2 : 0] += s.pts;
+  (g.hist || (g.hist = []))[g.turn] = { pts: s.pts, clue: g.clue, giver: vbGiver(), card: g.card };
+  g.phase = 'reveal'; render(); window.scrollTo(0, 0);
   if (s.pts === 4) { SFX.win(); confetti(); haptic(300); } else if (s.pts > 0) SFX.ok(); else SFX.pass();
 };
 A.vbNext = () => {
   const g = S.g; g.turn++;
   if (g.turn >= g.turns) { g.phase = 'end'; render(); SFX.win(); confetti(); }
-  else { vbDeal(); g.clue = ''; g.phase = 'pass'; render(); }
+  else { vbDeal(); g.clue = ''; g.peeked = false; g.phase = 'pass'; render(); }
+  window.scrollTo(0, 0);
 };
 
 /* ---------- Bid Draft ---------- */
@@ -1166,6 +1251,7 @@ function start(data) {
     if (d.cfg && !store.get('cfg', null)) for (const k in DEF) S.cfg[k] = Object.assign({}, DEF[k], d.cfg[k] || {});
     if (V[d.screen]) { S.screen = d.screen; S.mode = d.mode; S.g = d.g || null; S.edit = d.edit || null; }
     if (S.g && S.g.mode === 'imp' && (S.g.phase === 'pass' || S.g.phase === 'card')) { S.g.phase = S.g.peek ? 'peekcard' : 'deal'; S.g.seen = false; }
+    if (S.g && S.g.mode === 'vibe') { if (!Array.isArray(S.g.hist)) S.g.hist = []; if (!Array.isArray(S.g.players)) { S.g.players = []; S.g.rosters = [[], []]; } }
     if (S.screen === 'game' && (!S.g || !GAME[S.g.mode])) S.screen = 'home';
     if ((S.screen === 'setup' || S.screen === 'game') && !MODES[S.mode]) S.screen = 'home';
     if (S.screen === 'catEdit' && !S.edit) S.screen = 'cats';
