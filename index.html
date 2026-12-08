@@ -130,11 +130,10 @@ input:focus,textarea:focus{outline:3px solid var(--c);outline-offset:1px}
 .sp{padding:3px 10px;border:2px solid rgba(255,255,255,.55);border-radius:999px;font-weight:800;font-size:13px;color:#fff}
 .sp.done{opacity:.6;border-color:transparent;background:rgba(255,255,255,.16)}
 .sp.now{background:#fff;border-color:#fff;color:var(--ink)}
-.flip{position:relative;align-self:center;width:auto;height:min(52vh,460px);aspect-ratio:3/4;max-width:100%;margin:0 auto;perspective:1400px;cursor:pointer;-webkit-user-select:none;user-select:none}
+.flip{position:relative;align-self:center;width:auto;height:min(52vh,460px);aspect-ratio:3/4;max-width:100%;margin:0 auto;perspective:1400px;cursor:pointer;touch-action:none;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
 .flip:focus-visible{outline:3px solid #fff;outline-offset:6px;border-radius:30px}
-.flip-in{position:absolute;inset:0;transition:transform .55s cubic-bezier(.3,1.25,.5,1);transform-style:preserve-3d}
-.flip.flipped .flip-in{transform:rotateY(180deg)}
-.flip.flipped{cursor:default}
+.flip-in{position:absolute;inset:0;transition:transform .16s ease-in;transform-style:preserve-3d}
+.flip.flipped .flip-in{transform:rotateY(180deg);transition:transform .24s ease-out}
 .flip.deal{animation:dealin .35s ease-out}
 @keyframes dealin{from{transform:translateX(70px) rotate(7deg);opacity:0}}
 .face{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:space-between;gap:10px;padding:22px 18px;border:3px solid var(--ink);border-radius:28px;box-shadow:0 8px 0 var(--ink);text-align:center;-webkit-backface-visibility:hidden;backface-visibility:hidden}
