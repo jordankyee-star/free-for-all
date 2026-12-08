@@ -210,7 +210,37 @@ input:focus,textarea:focus{outline:3px solid var(--c);outline-offset:1px}
 .result .word{margin:0}
 .spec{padding:14px 14px 16px;border:3px solid var(--ink);border-radius:24px;background:#fff;box-shadow:0 6px 0 var(--ink)}
 .spec .scale{box-shadow:none}
-.spec-ends{display:flex;justify-content:space-between;align-items:flex-end;gap:10px;margin-bottom:12px}
+.spec-ends{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;margin-top:10px}
+.dial{display:block;width:100%;height:auto;overflow:visible}
+.dial .rim{fill:none;stroke:var(--ink);stroke-width:4}
+.dial .base,.dial .hub{fill:var(--ink)}
+.dial .dt line{stroke:var(--ink);stroke-width:2;opacity:.35}
+.dial .w1{fill:#fff1b8}
+.dial .w2{fill:var(--gold)}
+.dial .w3{fill:#ff9a3d}
+.dial .w4{fill:var(--red)}
+.dial .wn{font:900 13px var(--text);fill:var(--ink);text-anchor:middle;dominant-baseline:central}
+.dial .ndl line{stroke:var(--ink);stroke-width:5;stroke-linecap:round}
+.dial .kn{fill:#fff;stroke:var(--ink);stroke-width:4}
+.dial .dcover{transition:opacity .12s}
+.dial.show .dcover{opacity:0}
+.dial .dpill{fill:var(--ink)}
+.dial .dtxt{font:900 15px var(--text);fill:#fff;text-anchor:middle;dominant-baseline:central}
+.dial.live{cursor:grab;touch-action:none}
+.dial.peek{cursor:pointer;touch-action:none;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+.dial:focus-visible{outline:3px solid var(--ink);outline-offset:4px}
+.dial.reveal .wz{transform-origin:150px 158px;animation:wedgein .55s cubic-bezier(.2,1.25,.5,1) both}
+@keyframes wedgein{from{transform:scale(.25);opacity:0}}
+body.private{--bg:#11112e}
+.ico{width:28px;height:28px;flex:none;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.secret{display:flex;align-items:center;gap:12px;padding:14px 16px;border:3px solid var(--ink);border-radius:20px;background:var(--gold);color:var(--ink);box-shadow:0 5px 0 #000}
+.secret .ico{width:36px;height:36px}
+.secret b{display:block;font:400 clamp(22px,6.5vw,28px)/1.1 var(--disp)}
+.secret span{display:block;margin-top:2px;font-weight:800;font-size:15px}
+.handoff{display:grid;gap:10px;justify-items:start}
+.ho-ico{display:grid;place-items:center;width:58px;height:58px;border:3px solid var(--ink);border-radius:50%;background:var(--gold);color:var(--ink)}
+.ho-ico .ico{width:32px;height:32px}
+.public{align-self:flex-start;display:inline-flex;align-items:center;gap:10px;padding:8px 16px 8px 12px;border:3px solid var(--ink);border-radius:999px;background:var(--lime);color:var(--ink);font-weight:900}
 .se{max-width:49%;padding:6px 12px;border:2px solid var(--ink);border-radius:14px;font:400 clamp(17px,5vw,22px)/1.1 var(--disp);color:var(--ink);overflow-wrap:anywhere}
 .se.l{background:var(--cyan)}
 .se.r{background:var(--pink);text-align:right}
@@ -392,7 +422,7 @@ button.slot .st{font-weight:700;opacity:.85}
 #fx{position:fixed;inset:0;z-index:90;pointer-events:none;overflow:hidden}
 #fx i{position:absolute;top:-18px;width:10px;height:15px;border-radius:2px;animation:fall var(--d) cubic-bezier(.25,.6,.5,1) forwards}
 @keyframes fall{to{transform:translate(var(--dx),110vh) rotate(var(--r))}}
-@media(prefers-reduced-motion:reduce){.pop,.slot.just,.sheet.anim,.flip.deal,.scale.reveal .zone,.scale.reveal .zn{animation:none}#fx{display:none}.deck,.btn,.flip-in{transition:none}}
+@media(prefers-reduced-motion:reduce){.pop,.slot.just,.sheet.anim,.flip.deal,.scale.reveal .zone,.scale.reveal .zn,.dial.reveal .wz{animation:none}#fx{display:none}.deck,.btn,.flip-in{transition:none}}
 </style>
 </head>
 <body>

@@ -34,9 +34,9 @@ const RULES = {
     'Catch the imposter and the crew wins, unless the imposter then guesses the secret word. Pick the wrong person and the imposter wins.'
   ], tip: 'Hints: by default the imposter gets a related word, like “Italian” for Pizza. You can switch to just the category, no hint, or Undercover, where the imposter gets a similar word and has no idea they are the odd one out.' },
   vibe: { title: 'How to play Vibe Check', steps: [
-    'Each round, one clue giver holds down the bar to secretly see where a hidden target sits between two opposites, like Cold and Hot. Let go and it hides again.',
+    'Each round, one clue giver holds down the dial to secretly see where a hidden target sits between two opposites, like Cold and Hot. Let go and it hides again.',
     'They give one clue that lands on that spot. Target near Hot? Maybe "hot sauce". Just past the middle? Maybe "bath water".',
-    'Everyone else talks it over and drags the marker to where they think the target is.',
+    'Everyone else talks it over and drags the needle to where they think the target is.',
     'Lock it in to reveal. The center of the target scores 4, then 3, 2 and 1 as you get further out.'
   ], tip: 'Add player names and the app picks the clue giver each round. With two teams, players are split between the teams, teams take turns, and most points wins.' },
   bid: { title: 'How to play Bid Draft', steps: [
@@ -209,6 +209,8 @@ function render() {
   const m = (S.screen === 'setup' || S.screen === 'game') && MODES[S.mode] ? S.mode : null;
   app.style.setProperty('--c', m ? MODES[m].color : 'var(--gold)');
   app.className = 'scr-' + S.screen;
+  // The clue giver's secret screen goes dark so the whole room can tell not to look.
+  document.body.classList.toggle('private', S.screen === 'game' && !!S.g && S.g.mode === 'vibe' && S.g.phase === 'clue');
   app.innerHTML = (V[S.screen] || V.home)();
   renderModal();
   after();
@@ -376,7 +378,7 @@ SETUP.vibe = () => {
       <div><input type="text" id="vb-t2" data-bind="t2" maxlength="14" value="${esc(cfg.t2)}" aria-label="Team 2 name"><span>${r1.length ? esc(r1.join(', ')) : 'Add players below'}</span></div></div>
     ${p.length >= 2 ? '<div class="row" style="margin-top:10px"><button class="btn sm" data-a="shufflePlayers">Shuffle teams</button></div>' : ''}`;
   return top('Vibe Check', 'vibe')
-    + `<div class="spec" aria-hidden="true">${specEnds('Cold', 'Hot')}<div class="scale">${zones(72)}<div class="ticks"></div>${needle(68)}</div></div><p class="lead" style="margin:12px 0 18px">Example: the clue “bath water” landed 4 away for 3 points.</p>`
+    + `<div class="spec" aria-hidden="true">${dial({ id: 'demo', target: 72, guess: 68 })}${specEnds('Cold', 'Hot')}</div><p class="lead" style="margin:12px 0 18px">Example: the clue “bath water” landed 4 away for 3 points.</p>`
     + panel('How you’re playing', '', `<div class="choices" role="radiogroup" aria-label="How you’re playing">${VIBE_MODES.map(o => choiceBtn('vibe.teams', o, !!cfg.teams)).join('')}</div>${split}`)
     + panel('Length', '', cfg.teams ? seg('vibe.trounds', [[3, '3 turns each'], [5, '5 each'], [7, '7 each']]) : seg('vibe.rounds', [[5, '5 rounds'], [8, '8 rounds'], [10, '10 rounds']]))
     + panel('Players', 'optional, so the app picks each clue giver', playerEditor())
@@ -632,47 +634,67 @@ function vbTrack() {
   if (!g.teams) return `<div class="track-row"><div class="track" aria-label="Points each round">${Array.from({ length: g.turns }, (_, i) => dot(i)).join('')}</div><b>${g.scores[0]}</b></div>`;
   return [0, 1].map(t => `<div class="track-row${g.phase !== 'end' && g.turn % 2 === t ? ' on' : ''}"><span class="tr-name">${esc(g.names[t])}</span><div class="track">${Array.from({ length: g.turns / 2 }, (_, k) => dot(k * 2 + t)).join('')}</div><b>${g.scores[t]}</b></div>`).join('');
 }
-function zones(t) {
-  let h = '';
-  for (let i = L.VIBE_BANDS.length - 1; i >= 0; i--) {
-    const b = L.VIBE_BANDS[i], a = Math.max(0, t - b.r - 0.5), z = Math.min(100, t + b.r + 0.5);
-    h += `<div class="zone z${b.pts}" style="left:${a}%;width:${z - a}%"></div>`;
-  }
-  const marks = [[t, 4], [t - 5.5, 3], [t + 5.5, 3], [t - 9.5, 2], [t + 9.5, 2], [t - 13.5, 1], [t + 13.5, 1]];
-  return h + marks.filter(m => m[0] >= 2 && m[0] <= 98).map(m => `<span class="zn" style="left:${m[0]}%">${m[1]}</span>`).join('');
+/* The dial: a half circle from 0 (left end) to 100 (right end), hub at the bottom middle. */
+const DIAL = { cx: 150, cy: 158, R: 140 };
+const dAng = v => (v - 50) * 1.8; // degrees clockwise from straight up
+function dialPt(r, deg) { const a = (deg - 90) * Math.PI / 180; return [(DIAL.cx + r * Math.cos(a)).toFixed(1), (DIAL.cy + r * Math.sin(a)).toFixed(1)]; }
+function dialWedge(r0, r1, a0, a1) {
+  const p0 = dialPt(r1, a0), p1 = dialPt(r1, a1), p2 = dialPt(r0, a1), p3 = dialPt(r0, a0);
+  return `M${p0[0]} ${p0[1]}A${r1} ${r1} 0 0 1 ${p1[0]} ${p1[1]}L${p2[0]} ${p2[1]}A${r0} ${r0} 0 0 0 ${p3[0]} ${p3[1]}Z`;
 }
-const needle = v => `<div class="needle" id="vb-needle" style="left:${v}%"><span class="knob"></span></div>`;
+function dial(o) {
+  const { cx, cy, R } = DIAL, id = o.id, face = `M${cx - R} ${cy}A${R} ${R} 0 0 1 ${cx + R} ${cy}Z`;
+  let zones = '', ticks = '';
+  if (o.target != null) {
+    const bands = L.VIBE_BANDS.slice().reverse().map(b => { const h = (b.r + 0.5) * 1.8; return `<path class="w${b.pts}" d="${dialWedge(R * 0.17, R, -h, h)}"/>`; }).join('');
+    const nums = [[0, 4], [5.5, 3], [-5.5, 3], [9.5, 2], [-9.5, 2], [13.5, 1], [-13.5, 1]].map(([u, p]) => { const a = u * 1.8, q = dialPt(R * 0.87, a); return `<text class="wn" x="${q[0]}" y="${q[1]}" transform="rotate(${a} ${q[0]} ${q[1]})">${p}</text>`; }).join('');
+    zones = `<g class="wz"><g transform="rotate(${dAng(o.target)} ${cx} ${cy})">${bands}${nums}</g></g>`;
+  }
+  for (let v = 0; v <= 100; v += 10) { const a = dAng(v), p = dialPt(R - 2, a), q = dialPt(R - (v % 50 ? 9 : 15), a); ticks += `<line x1="${p[0]}" y1="${p[1]}" x2="${q[0]}" y2="${q[1]}"/>`; }
+  const needle = o.guess == null ? '' : `<g class="ndl" id="vb-needle" transform="rotate(${dAng(o.guess)} ${cx} ${cy})"><line x1="${cx}" y1="${cy}" x2="${cx}" y2="${cy - R + 14}"/><circle class="kn" cx="${cx}" cy="${cy - R * 0.66}" r="15"/></g>`;
+  const cover = o.cover ? `<g class="dcover"><path d="${face}" fill="url(#ds-${id})"/><rect class="dpill" x="${cx - 94}" y="${cy - 75}" width="188" height="36" rx="18"/><text class="dtxt" x="${cx}" y="${cy - 57}">Hold to see the target</text></g>` : '';
+  return `<svg class="dial${o.cls ? ' ' + o.cls : ''}" ${o.attrs || 'aria-hidden="true"'} viewBox="0 0 300 170">
+    <defs><linearGradient id="dg-${id}" x1="0" x2="1"><stop offset="0" stop-color="#45d4ff"/><stop offset=".5" stop-color="#fff"/><stop offset="1" stop-color="#ff74b8"/></linearGradient>
+    <clipPath id="dc-${id}"><path d="${face}"/></clipPath>
+    <pattern id="ds-${id}" width="18" height="18" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="18" height="18" fill="#ff74b8"/><rect width="9" height="18" fill="#ff9ccd"/></pattern></defs>
+    <path d="${face}" fill="url(#dg-${id})"/><g clip-path="url(#dc-${id})">${zones}<g class="dt">${ticks}</g></g>
+    ${needle}<circle class="hub" cx="${cx}" cy="${cy}" r="15"/><path class="rim" d="${face}"/><rect class="base" x="${cx - R - 8}" y="${cy - 2}" width="${2 * R + 16}" height="12" rx="6"/>${cover}</svg>`;
+}
+const EYE_OFF = '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3.2"/><path d="M4 4l16 16"/></svg>';
+const EYE_ON = '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3.2"/></svg>';
 const VB_TIP = 'Got it? Say or type your clue, then hand the phone over.';
 GAME.vibe = () => {
   const g = S.g, head = gtop('Vibe Check'), l = g.card[0], r = g.card[1], giver = vbGiver(), gv = giver ? esc(giver) : '';
   const ends = specEnds(l, r);
   const round = g.teams ? `Round ${Math.floor(g.turn / 2) + 1} of ${g.turns / 2}` : `Round ${g.turn + 1} of ${g.turns}`;
   const team = g.teams ? ` <span class="tchip">${esc(g.names[g.turn % 2])}</span>` : '';
+  const who = giver ? gv : g.teams ? esc(g.names[g.turn % 2]) + '’s clue giver' : 'the clue giver';
   if (g.phase === 'pass') {
     return head + `<div class="stage"><div class="vb-board">${vbTrack()}</div>
-      <p class="kick">${round}${team}</p>
-      <h2 class="huge">${giver ? gv + ' gives the clue' : g.teams ? esc(g.names[g.turn % 2]) + ', pick a clue giver' : 'Pick a clue giver'}</h2>
-      <p class="lead">${giver ? `Hand the phone to <b>${gv}</b>. Everyone else, look away.` : 'Hand them the phone. Everyone else, look away.'}</p>
-      <button class="btn big go" data-a="vbClue">${giver ? `I'm ${gv}. Show me the card` : "I'm the clue giver"}</button></div>`;
+      <div class="handoff"><span class="ho-ico">${EYE_OFF}</span><p class="kick">${round}${team}</p>
+      <h2 class="huge">Pass the phone to ${who}</h2>
+      <p class="lead">${giver ? gv + ' gives the clue this round. ' : ''}The next screen is secret, so everyone else look away.</p></div>
+      <button class="btn big go" data-a="vbClue">${giver ? `I'm ${gv}. Show me` : "I'm the clue giver. Show me"}</button></div>`;
   }
   if (g.phase === 'clue') {
-    return head + `<div class="stage"><p class="kick">${round} · Only ${giver ? gv : 'the clue giver'} looks</p>
-      <div class="spec">${ends}<div class="scale peek" id="vb-peek" role="button" tabindex="0" aria-label="Hold to see the target">${zones(g.target)}<div class="ticks"></div><div class="cover" aria-hidden="true"><span>Hold to see the target</span></div></div></div>
-      <p class="lead c" id="vb-tip">${g.peeked ? VB_TIP : 'Hold the bar to peek at the target. Let go and it hides again.'}</p>
+    return head + `<div class="stage"><div class="secret">${EYE_OFF}<div><b>Only ${giver ? gv : 'the clue giver'} looks</b><span>Everyone else, look away until the phone comes back.</span></div></div>
+      <div class="spec">${dial({ id: 'clue', target: g.target, cover: true, cls: 'peek', attrs: 'id="vb-peek" role="button" tabindex="0" aria-label="Hold to see the target"' })}${ends}</div>
+      <p class="lead c" id="vb-tip">${g.peeked ? VB_TIP : 'Hold the dial to peek at the target. Let go and it hides again.'}</p>
       <div class="vb-after" id="vb-after"${g.peeked ? '' : ' hidden'}><section class="panel"><label for="vb-clue" style="margin-top:0">Your clue</label><input type="text" id="vb-clue" data-bind="clue" maxlength="60" value="${esc(g.clue)}" placeholder="Type it, or just say it out loud" autocomplete="off" enterkeyhint="done"><p class="note">One clue that sits right on the 4, somewhere between “${esc(l)}” and “${esc(r)}”.</p></section>
-        <button class="btn big go" data-a="vbHide">Done. Hand it over</button></div>
+        <button class="btn big go" data-a="vbHide">Done. Hand the phone back</button></div>
       <div class="row c"><button class="btn ghost sm" data-a="vbNew">Different card</button></div></div>`;
   }
   if (g.phase === 'guess') {
-    return head + `<div class="stage"><p class="kick">${round} · ${giver ? 'Everyone but ' + gv + ' guesses' : 'Everyone guesses'}</p>
+    return head + `<div class="stage"><div class="public">${EYE_ON}<span>Everyone can look now</span></div>
+      <p class="kick">${round} · ${giver ? 'Everyone but ' + gv + ' guesses' : 'Everyone guesses'}</p>
       <h2 class="huge">${g.clue ? '“' + esc(g.clue) + '”' : giver ? `Listen to ${gv}'s clue` : 'Listen to the clue'}</h2>
-      <div class="spec">${ends}<div class="scale live" id="vb-scale" role="slider" tabindex="0" aria-label="Your guess" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${g.guess}"><div class="ticks"></div>${needle(g.guess)}</div></div>
-      <p class="lead c">Drag the marker. Talk it out, then lock it in.</p><button class="btn big go" data-a="vbLock">Lock it in</button></div>`;
+      <div class="spec">${dial({ id: 'guess', guess: g.guess, cls: 'live', attrs: `id="vb-scale" role="slider" tabindex="0" aria-label="Your guess" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${g.guess}"` })}${ends}</div>
+      <p class="lead c">Drag the needle. Talk it out, then lock it in.</p><button class="btn big go" data-a="vbLock">Lock it in</button></div>`;
   }
   if (g.phase === 'reveal') {
     const s = g.last;
     return head + `<div class="stage"><p class="kick">${round}${g.clue ? ' · “' + esc(g.clue) + '”' : ''}</p>
-      <div class="spec">${ends}<div class="scale reveal">${zones(g.target)}<div class="ticks"></div>${needle(g.guess)}</div></div>
+      <div class="spec">${dial({ id: 'rev', target: g.target, guess: g.guess, cls: 'reveal' })}${ends}</div>
       <div class="vb-result p${s.pts} pop"><b>+${s.pts}</b><span>${esc(s.label)}<small>${s.d === 0 ? 'Right on it' : s.d + ' away'}</small></span></div>
       <div class="vb-board">${vbTrack()}</div>
       <button class="btn big go" data-a="vbNext">${g.turn + 1 >= g.turns ? 'See the final score' : 'Next round'}</button></div>`;
@@ -728,10 +750,20 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) hideV
 function bindScale() {
   const s = document.getElementById('vb-scale');
   if (!s) return;
-  const show = v => { S.g.guess = v; const n = document.getElementById('vb-needle'); if (n) n.style.left = v + '%'; s.setAttribute('aria-valuenow', v); };
-  const set = x => { const r = s.getBoundingClientRect(); show(Math.round(L.clamp((x - r.left) / r.width, 0, 1) * 100)); };
-  s.addEventListener('pointerdown', e => { e.preventDefault(); try { s.setPointerCapture(e.pointerId); } catch (err) { /* older browser */ } set(e.clientX); });
-  s.addEventListener('pointermove', e => { if (s.hasPointerCapture && s.hasPointerCapture(e.pointerId)) set(e.clientX); });
+  const show = v => {
+    S.g.guess = v; s.setAttribute('aria-valuenow', v);
+    const n = document.getElementById('vb-needle');
+    if (n) n.setAttribute('transform', `rotate(${dAng(v)} ${DIAL.cx} ${DIAL.cy})`);
+  };
+  // Point the needle at the finger: the angle around the hub becomes 0 (left) to 100 (right).
+  const set = (x, y) => {
+    const r = s.getBoundingClientRect(), k = 300 / r.width, px = (x - r.left) * k, py = (y - r.top) * k;
+    let ang = Math.atan2(DIAL.cy - py, px - DIAL.cx) * 180 / Math.PI;
+    if (ang < 0) ang = px < DIAL.cx ? 180 : 0;
+    show(Math.round(L.clamp((180 - ang) / 1.8, 0, 100)));
+  };
+  s.addEventListener('pointerdown', e => { e.preventDefault(); try { s.setPointerCapture(e.pointerId); } catch (err) { /* older browser */ } set(e.clientX, e.clientY); });
+  s.addEventListener('pointermove', e => { if (s.hasPointerCapture && s.hasPointerCapture(e.pointerId)) set(e.clientX, e.clientY); });
   s.addEventListener('keydown', e => {
     const d = { ArrowLeft: -1, ArrowDown: -1, ArrowRight: 1, ArrowUp: 1 }[e.key];
     if (!d) return;
