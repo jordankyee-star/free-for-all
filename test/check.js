@@ -35,6 +35,36 @@ for (const c of C.cats) {
   if (c.m.includes('d') && !c.d) bad(`${c.id}: draft category without a draft goal`);
   if (c.m.includes('r') && !c.r) bad(`${c.id}: rank category without a rank prompt`);
 }
+// ---- imposter word hints: every Imposter card has one, and none gives its word away ----
+vm.runInNewContext(fs.readFileSync(path.join(root, 'hints.js'), 'utf8'), sandbox);
+const H = sandbox.window.FFA_HINTS || {};
+const STOP = new Set(['the', 'and', 'for', 'with', 'from', 'your', 'not', 'los', 'day']);
+const words = s => (s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').match(/[a-z0-9]+/g) || []).filter(w => w.length >= 3 && !STOP.has(w));
+const prefix = (a, b) => { let i = 0; while (i < a.length && i < b.length && a[i] === b[i]) i++; return i; };
+let hintCount = 0;
+for (const c of C.cats) {
+  const items = c.items.split('|').map(s => s.trim()), m = {};
+  (H[c.id] || '').split('|').filter(Boolean).forEach(p => {
+    const k = p.indexOf('>');
+    if (k <= 0) { bad(`${c.id}: bad hint pair "${p}"`); return; }
+    const key = p.slice(0, k);
+    if (key in m) bad(`${c.id}: two hints for "${key}"`);
+    m[key] = p.slice(k + 1);
+  });
+  if (!c.m.includes('i')) { if (H[c.id]) bad(`${c.id}: has hints but is not an Imposter category`); continue; }
+  for (const it of items) {
+    const h = m[it];
+    if (!h) { bad(`${c.id}: no hint for "${it}"`); continue; }
+    hintCount++;
+    if (h.length > 30) bad(`${c.id}: long hint "${h}"`);
+    const iw = words(it), hw = words(h);
+    const clash = hw.find(x => iw.some(y => x === y || prefix(x, y) >= 5 || (Math.min(x.length, y.length) >= 4 && (x.startsWith(y) || y.startsWith(x)))));
+    if (clash || h.toLowerCase() === it.toLowerCase()) bad(`${c.id}: hint "${h}" gives away "${it}"`);
+  }
+  for (const k in m) if (!items.includes(k)) bad(`${c.id}: hint for unknown card "${k}"`);
+}
+for (const id in H) if (!C.cats.some(c => c.id === id)) bad(`hints for unknown category ${id}`);
+
 const pairKeys = new Set();
 for (const p of C.spectra) {
   if (!Array.isArray(p) || p.length !== 2 || !p[0] || !p[1]) bad('bad spectrum ' + JSON.stringify(p));
@@ -85,6 +115,11 @@ t('parseItems', () => {
   assert.deepStrictEqual(L.parseItems('Alpha\n beta \n\nalpha\nGam|ma'), ['Alpha', 'beta', 'Gam/ma']);
   assert.deepStrictEqual(L.parseItems('a, b ,c'), ['a', 'b', 'c']);
 });
+t('parseCards keeps imposter hints', () => {
+  const p = L.parseCards('Pizza = Italian\nSushi\npizza = Dup\nTa|co = Mex>ican');
+  assert.deepStrictEqual(p.items, ['Pizza', 'Sushi', 'Ta/co']);
+  assert.deepStrictEqual(p.hints, { Pizza: 'Italian', 'Ta/co': 'Mex/ican' });
+});
 t('fmtTime', () => { assert.strictEqual(L.fmtTime(125), '2:05'); assert.strictEqual(L.fmtTime(-3), '0:00'); });
 t('shuffle keeps items', () => {
   const a = [1, 2, 3, 4, 5, 6]; const b = L.shuffle(a);
@@ -93,5 +128,6 @@ t('shuffle keeps items', () => {
 
 console.log(`${C.cats.length} categories, ${total} cards, ${C.spectra.length} Vibe Check scales`);
 console.log(`per game: Imposter ${perMode.i}, Forehead ${perMode.h}, Blind Rank ${perMode.r}, Bid Draft ${perMode.d}`);
+console.log(`${hintCount} imposter word hints`);
 console.log(problems ? `${problems} problem(s)` : 'all checks passed');
 process.exit(problems ? 1 : 0);

@@ -28,11 +28,11 @@ const MIN_ITEMS = { i: 2, h: 15, r: 5, d: 8 };
 const LETTER_NAME = { i: 'Imposter', h: 'Forehead Frenzy', r: 'Blind Rank', d: 'Bid Draft' };
 const RULES = {
   imp: { title: 'How to play Imposter', steps: [
-    'Pass the phone around. Each person holds down their card to see it in secret, and it flips back over as soon as they let go. Everyone gets the same secret word, except the imposter.',
+    'Pass the phone around. Each person holds down their card to see it in secret, and it flips back over as soon as they let go. Everyone gets the same secret word, except the imposter, who only gets a hint.',
     'In the order shown, each person says one word that hints at the secret word. Prove you know it without giving it away.',
     'After two laps, count down and everyone points at their suspect. Tap whoever got the most votes.',
     'Catch the imposter and the crew wins, unless the imposter then guesses the secret word. Pick the wrong person and the imposter wins.'
-  ], tip: 'Undercover: the imposter gets a similar word from the same category and has no idea they are the odd one out.' },
+  ], tip: 'Hints: by default the imposter gets a related word, like “Italian” for Pizza. You can switch to just the category, no hint, or Undercover, where the imposter gets a similar word and has no idea they are the odd one out.' },
   vibe: { title: 'How to play Vibe Check', steps: [
     'Each round one clue giver secretly sees a scale between two opposites, like Cold to Hot, and where a hidden target sits on it.',
     'They give one clue that lands on that spot. Target near Hot? Maybe "hot sauce". Just past the middle? Maybe "bath water".',
@@ -62,6 +62,18 @@ const RULES = {
 /* ---------- categories ---------- */
 const BUILTIN = C.cats.map(c => ({ id: c.id, name: c.name, emoji: c.emoji, modes: c.m, rank: c.r || '1 = best', draft: c.d || '', items: c.items.split('|').map(s => s.trim()).filter(Boolean) }));
 const BUILTIN_CARDS = BUILTIN.reduce((s, c) => s + c.items.length, 0);
+// Imposter word hints: built-in ones from hints.js, plus any "card = hint" lines in your own categories.
+const WORD_HINTS = {};
+Object.keys(window.FFA_HINTS || {}).forEach(id => {
+  const m = WORD_HINTS[id] = {};
+  String(window.FFA_HINTS[id]).split('|').forEach(p => { const k = p.indexOf('>'); if (k > 0) m[p.slice(0, k)] = p.slice(k + 1); });
+});
+function hintFor(catId, word) {
+  const b = WORD_HINTS[catId];
+  if (b && b[word]) return b[word];
+  const c = S.custom.find(x => x.id === catId);
+  return c && c.hints && typeof c.hints[word] === 'string' ? c.hints[word] : null;
+}
 function customCats() {
   return S.custom.map(c => ({ id: c.id, name: c.name, emoji: c.emoji || '⭐', modes: 'ihrd', rank: '1 = best', draft: 'Draft the best lineup from ' + c.name + '.', items: c.items, custom: true }));
 }
@@ -74,7 +86,7 @@ function modesText(c) { const f = fitsIn(c).map(l => LETTER_NAME[l]); return f.l
 
 /* ---------- state ---------- */
 const DEF = {
-  imp: { cats: [], imps: 1, hint: 'cat', timer: 0 },
+  imp: { cats: [], imps: 1, hint: 'word', timer: 0 },
   vibe: { teams: false, rounds: 8, trounds: 5, t1: 'Team 1', t2: 'Team 2' },
   bid: { cat: 'heroes', budget: 100, slots: 5 },
   rank: { cat: 'fastfood', size: 7, solo: true },
@@ -93,6 +105,8 @@ const savedCfg = store.get('cfg', {}) || {};
 for (const k in DEF) S.cfg[k] = Object.assign({}, DEF[k], savedCfg[k] || {});
 S.cfg.imp.cats = asArr(S.cfg.imp.cats, []);
 S.cfg.head.cats = asArr(S.cfg.head.cats, []);
+// Word hints became the default; move anyone still on the old default over once.
+if (S.cfg.imp.hv !== 2) { if (S.cfg.imp.hint === 'cat') S.cfg.imp.hint = 'word'; S.cfg.imp.hv = 2; }
 const T = {}; // timers and handles, never saved
 const saveCfg = () => store.set('cfg', S.cfg);
 const savePlayers = () => store.set('players', S.players);
@@ -301,16 +315,18 @@ V.cats = () => {
     + panel('Saved on this device', '', '<p class="note" style="margin-top:0">Players, settings and your categories live in this browser. Copy a backup to keep them safe.</p><div class="row" style="margin-top:12px"><button class="btn sm" data-a="backup">Copy backup</button><button class="btn sm" data-a="restore">Restore</button><button class="btn sm" data-a="forget">Reset seen cards</button></div>');
 };
 function ceCount(text) {
-  const n = L.parseItems(text).length;
+  const p = L.parseCards(text), n = p.items.length, hn = Object.keys(p.hints).length;
   const f = ['i', 'h', 'r', 'd'].filter(l => n >= MIN_ITEMS[l]).map(l => LETTER_NAME[l]);
-  return `${plural(n, 'card')}. ${f.length ? 'Works in ' + f.join(', ') + '.' : 'Add at least 2 to play.'}${n < MIN_ITEMS.h ? ` Forehead Frenzy needs ${MIN_ITEMS.h}.` : ''}`;
+  return `${plural(n, 'card')}${hn ? `, ${hn} with imposter hints` : ''}. ${f.length ? 'Works in ' + f.join(', ') + '.' : 'Add at least 2 to play.'}${n < MIN_ITEMS.h ? ` Forehead Frenzy needs ${MIN_ITEMS.h}.` : ''}`;
 }
+const cardsText = c => c.items.map(w => c.hints && c.hints[w] ? w + ' = ' + c.hints[w] : w).join('\n');
 V.catEdit = () => {
   const e = S.edit || { id: null, name: '', emoji: '', text: '' };
   return `<div class="top"><button class="btn ghost sm" data-a="go" data-v="cats">‹ Back</button><h2>${e.id ? 'Edit category' : 'New category'}</h2></div>
   <section class="panel"><label for="ce-name" style="margin-top:0">Name</label><input type="text" id="ce-name" data-bind="ceName" maxlength="32" value="${esc(e.name)}" placeholder="Inside jokes" autocomplete="off">
   <label for="ce-emoji">Icon</label><input type="text" id="ce-emoji" data-bind="ceEmoji" maxlength="8" value="${esc(e.emoji)}" placeholder="One emoji" autocomplete="off">
-  <label for="ce-items">Cards, one per line</label><textarea id="ce-items" data-bind="ceText" placeholder="The group chat&#10;Coach's whistle&#10;Grandma's lasagna">${esc(e.text)}</textarea>
+  <label for="ce-items">Cards, one per line</label><textarea id="ce-items" data-bind="ceText" placeholder="The group chat = Phones&#10;Coach's whistle = Gym&#10;Grandma's lasagna = Sunday">${esc(e.text)}</textarea>
+  <p class="note">Want a hint for the imposter? Put it after an equals sign, like “Pizza = Italian”. Cards without one give the category as the hint.</p>
   <p class="note" id="ce-count">${ceCount(e.text)}</p></section>
   <div class="cta"><button class="btn big go" data-a="catSave">Save category</button>${e.id ? '<div class="row c" style="margin-top:10px"><button class="btn ghost sm" data-a="catDel">Delete this category</button></div>' : ''}</div>`;
 };
@@ -325,9 +341,10 @@ function catSummary(mode, letter) {
   const sub = sel.length ? `${plural(sel.length, 'category', 'categories')} · ${cards} cards` : `All ${cats.length} categories · ${cards} cards`;
   return `<button class="pickrow" data-a="catSheet" data-v="${mode}:${letter}"><span class="pr-main">${esc(main)}</span><span class="pr-sub">${sub}</span><span class="pr-go">Change</span></button>`;
 }
-const HINTS = [
-  ['cat', 'Category hint', 'The imposter sees the category. Best for most groups.'],
-  ['none', 'No hint', 'The imposter gets nothing. Much harder to bluff.'],
+const HINT_MODES = [
+  ['word', 'Word hint', 'The imposter gets a related word, like “Italian” for Pizza. Best for most groups.'],
+  ['cat', 'Category hint', 'The imposter only sees the category. Harder.'],
+  ['none', 'No hint', 'The imposter gets nothing. Hardest.'],
   ['under', 'Undercover', 'The imposter gets a similar word and has no idea they are the imposter.']
 ];
 SETUP.imp = () => {
@@ -337,7 +354,7 @@ SETUP.imp = () => {
     + panel('Category', '', catSummary('imp', 'i'))
     + panel('Settings', '',
       `<div class="setrow"><div><b>Imposters</b><small>${maxI === 3 ? 'Up to 3' : `More unlock at ${maxI === 1 ? 5 : 7} players`}</small></div><div class="stepper"><button class="btn sm" data-a="impImps" data-v="-1" ${imps <= 1 ? 'disabled' : ''} aria-label="One fewer imposter">−</button><output aria-live="polite">${imps}</output><button class="btn sm" data-a="impImps" data-v="1" ${imps >= maxI ? 'disabled' : ''} aria-label="One more imposter">+</button></div></div>`
-      + `<div class="opt"><span class="lbl2">Imposter's hint</span><div class="choices" role="radiogroup" aria-label="Imposter's hint">${HINTS.map(h => `<button class="choice${cfg.hint === h[0] ? ' on' : ''}" role="radio" aria-checked="${cfg.hint === h[0]}" data-a="opt" data-v="imp.hint:${h[0]}"><span class="radio" aria-hidden="true"></span><span><b>${h[1]}</b><small>${h[2]}</small></span></button>`).join('')}</div></div>`
+      + `<div class="opt"><span class="lbl2">Imposter's hint</span><div class="choices" role="radiogroup" aria-label="Imposter's hint">${HINT_MODES.map(h => `<button class="choice${cfg.hint === h[0] ? ' on' : ''}" role="radio" aria-checked="${cfg.hint === h[0]}" data-a="opt" data-v="imp.hint:${h[0]}"><span class="radio" aria-hidden="true"></span><span><b>${h[1]}</b><small>${h[2]}</small></span></button>`).join('')}</div></div>`
       + optRow('Discussion timer', seg('imp.timer', [[0, 'Off'], [2, '2 min'], [3, '3 min'], [5, '5 min']])))
     + cta('impStart', 'Deal the cards', n < 3 ? 'Add at least 3 players' : '');
 };
@@ -396,6 +413,7 @@ A.impStart = () => {
   S.g = {
     mode: 'imp', names: S.players.slice(), cat: catId, word: word.w, hint: cfg.hint,
     alt: cfg.hint === 'under' ? L.pick(cat.items.filter(w => w !== word.w)) : null,
+    hintWord: cfg.hint === 'word' ? hintFor(catId, word.w) : null,
     imps: L.sample(S.players.map((_, i) => i), Math.min(cfg.imps, L.maxImposters(n))),
     i: 0, who: 0, seen: false, phase: 'deal', starter: Math.floor(Math.random() * n),
     timer: cfg.timer * 60, left: cfg.timer * 60, run: false, accused: null, steal: null
@@ -406,13 +424,17 @@ A.impStart = () => {
 function impCard(idx, anim) {
   const g = S.g, cat = catById(g.cat) || { name: 'Mystery', emoji: '?' }, isImp = g.imps.indexOf(idx) >= 0, nm = esc(g.names[idx]);
   const catLine = esc(cat.emoji + ' ' + cat.name);
-  let lbl = 'Your secret word', word = g.word, foot = catLine;
+  let lbl = 'Your secret word', word = g.word, foot = `<span class="cf-foot">${catLine}</span>`;
   if (g.hint === 'under') word = isImp ? g.alt : g.word;
-  else if (isImp) { lbl = 'Your role'; word = 'Imposter'; foot = g.hint === 'cat' ? 'Hint: ' + catLine : 'No hint. Blend in!'; }
+  else if (isImp) {
+    lbl = 'Your role'; word = 'Imposter';
+    if (g.hint === 'word' && g.hintWord) foot = `<span class="cf-hint"><small>Your hint</small><b>${esc(g.hintWord)}</b></span>`;
+    else foot = `<span class="cf-foot">${g.hint === 'none' ? 'No hint. Blend in!' : 'Hint: ' + catLine}</span>`;
+  }
   // Always dealt face down: it only shows while someone holds it.
   return `<div class="flip${anim ? ' deal' : ''}" id="imp-card" role="button" tabindex="0" aria-label="Hold to see ${nm}'s card"><div class="flip-in">
     <div class="face back"><span class="cb-name">${nm}</span><span class="cb-mark" aria-hidden="true">?</span><span class="cb-tap">Hold to see your card</span></div>
-    <div class="face front" aria-hidden="true"><span class="cf-lbl">${lbl}</span><span class="cf-word">${esc(word)}</span><span class="cf-foot">${foot}</span></div>
+    <div class="face front" aria-hidden="true"><span class="cf-lbl">${lbl}</span><span class="cf-word">${esc(word)}</span>${foot}</div>
   </div></div>`;
 }
 const impProgress = g => `<div class="seen" aria-label="Who has seen their card">${g.names.map((nm, i) => `<span class="sp${i < g.i ? ' done' : i === g.i ? ' now' : ''}">${i < g.i ? '✓ ' : ''}${esc(nm)}</span>`).join('')}</div>`;
@@ -430,7 +452,7 @@ GAME.imp = () => {
   }
   if (g.phase === 'clues') {
     const order = g.names.map((_, k) => (g.starter + k) % n);
-    return head + `<div class="stage">${g.hint !== 'none' ? `<p class="pill">${esc(cat.emoji)} ${esc(cat.name)}</p>` : ''}
+    return head + `<div class="stage">${g.hint === 'cat' || g.hint === 'under' ? `<p class="pill">${esc(cat.emoji)} ${esc(cat.name)}</p>` : ''}
       <h2 class="huge">${esc(g.names[g.starter])} goes first</h2>
       <ol class="order" aria-label="Clue order">${order.map((i, k) => `<li><span>${k + 1}</span>${esc(g.names[i])}</li>`).join('')}</ol>
       <p class="lead">Say one word that hints at the secret word. Go around twice, then vote.</p>
@@ -462,6 +484,7 @@ GAME.imp = () => {
   return head + `<div class="stage">${verdict}
     <div class="bigcard${verdict ? '' : ' pop'}"><p class="lbl">The imposter${many ? 's were' : ' was'}</p><p class="word">${esc(imps.map(i => g.names[i]).join(' & '))}</p>
       <div class="reveal-word"><span>Secret word</span><b>${esc(g.word)}</b><small>${esc(cat.emoji)} ${esc(cat.name)}</small></div>
+      ${g.hint === 'word' && g.hintWord ? `<div class="reveal-word"><span>Imposter's hint</span><b>${esc(g.hintWord)}</b></div>` : ''}
       ${under ? `<div class="reveal-word"><span>Decoy word</span><b>${esc(g.alt)}</b></div>` : ''}</div>
     <button class="btn big go" data-a="impStart">Play again</button><button class="btn ghost" data-a="setup" data-v="imp">Change settings</button></div>`;
 };
@@ -1015,16 +1038,16 @@ A.clearYes = () => { S.players = []; savePlayers(); S.modal = null; render(); };
 A.quickPlayers = v => { S.players = Array.from({ length: +v }, (_, i) => 'Player ' + (i + 1)); savePlayers(); render(); };
 A.catView = v => { S.modal = { t: 'cat', id: v }; renderModal(); };
 A.catNew = () => { S.edit = { id: null, name: '', emoji: '', text: '' }; go('catEdit'); };
-A.catEdit = v => { const c = S.custom.find(x => x.id === v); if (!c) return; S.edit = { id: c.id, name: c.name, emoji: c.emoji || '', text: c.items.join('\n') }; go('catEdit'); };
+A.catEdit = v => { const c = S.custom.find(x => x.id === v); if (!c) return; S.edit = { id: c.id, name: c.name, emoji: c.emoji || '', text: cardsText(c) }; go('catEdit'); };
 A.catSave = () => {
   const e = S.edit;
   if (!e) return;
-  const name = e.name.trim().slice(0, 32), items = L.parseItems(e.text), emoji = e.emoji.trim().slice(0, 8) || '⭐';
+  const name = e.name.trim().slice(0, 32), cards = L.parseCards(e.text), items = cards.items, hints = cards.hints, emoji = e.emoji.trim().slice(0, 8) || '⭐';
   if (!name) { toast('Give it a name first'); return; }
   if (items.length < 2) { toast('Add at least 2 cards'); return; }
   const c = e.id && S.custom.find(x => x.id === e.id);
-  if (c) Object.assign(c, { name, emoji, items });
-  else S.custom.unshift({ id: 'c' + Date.now().toString(36), name, emoji, items });
+  if (c) Object.assign(c, { name, emoji, items, hints });
+  else S.custom.unshift({ id: 'c' + Date.now().toString(36), name, emoji, items, hints });
   store.set('custom', S.custom); S.edit = null; go('cats'); toast('Saved. It shows up in every game now');
 };
 A.catDel = () => { S.modal = { t: 'confirm', title: 'Delete this category?', text: 'Its cards will be gone from this device.', yes: 'catDelYes', yesLabel: 'Delete' }; renderModal(); };
@@ -1042,7 +1065,9 @@ A.doRestore = () => {
     const items = L.parseItems(c.items.map(String).join('\n'));
     if (items.length < 2) return;
     const id = typeof c.id === 'string' && /^c[a-z0-9]+$/.test(c.id) ? c.id : 'c' + (Date.now() + added).toString(36);
-    const rec = { id, name: c.name.trim().slice(0, 32) || 'My category', emoji: String(c.emoji || '⭐').slice(0, 8), items };
+    const hints = {};
+    if (c.hints && typeof c.hints === 'object') items.forEach(w => { const h = c.hints[w]; if (typeof h === 'string' && h.trim()) hints[w] = h.trim().replace(/[|>]/g, '/').slice(0, 30); });
+    const rec = { id, name: c.name.trim().slice(0, 32) || 'My category', emoji: String(c.emoji || '⭐').slice(0, 8), items, hints };
     const ex = S.custom.find(x => x.id === id);
     if (ex) Object.assign(ex, rec); else S.custom.push(rec);
     added++;

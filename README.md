@@ -20,5 +20,6 @@ Open the site in Safari (iPhone) or Chrome (Android), then use **Share → Add t
 - `app.js`: the five games
 - `logic.js`: scoring and other rules, shared with the tests
 - `content.js`: every category and scale
+- `hints.js`: the imposter's hint word for every Imposter card (`Secret word>Hint`)
 - `sw.js`, `manifest.webmanifest`, `icons/`: install and offline support
 - `node test/check.js` checks the categories and rules; `node serve.js` previews it at http://localhost:8774

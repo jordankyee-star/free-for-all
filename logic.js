@@ -83,17 +83,21 @@
   };
 
   // Custom categories: one card per line (or comma separated on a single line), no duplicates.
-  L.parseItems = function (text) {
+  // An imposter hint can follow an equals sign: "Pizza = Italian".
+  L.parseCards = function (text) {
     var parts = String(text || '').split(/\r?\n/);
-    if (parts.length === 1 && parts[0].indexOf(',') >= 0) parts = parts[0].split(',');
-    var seen = {}, out = [];
-    for (var i = 0; i < parts.length && out.length < 500; i++) {
-      var p = parts[i].trim().replace(/\s+/g, ' ').replace(/\|/g, '/').slice(0, 60);
-      var k = p.toLowerCase();
-      if (p && !seen[k]) { seen[k] = 1; out.push(p); }
+    if (parts.length === 1 && parts[0].indexOf(',') >= 0 && parts[0].indexOf('=') < 0) parts = parts[0].split(',');
+    var seen = {}, items = [], hints = {};
+    for (var i = 0; i < parts.length && items.length < 500; i++) {
+      var raw = parts[i], eq = raw.indexOf('=');
+      var w = (eq >= 0 ? raw.slice(0, eq) : raw).trim().replace(/\s+/g, ' ').replace(/\|/g, '/').slice(0, 60);
+      var h = (eq >= 0 ? raw.slice(eq + 1) : '').trim().replace(/\s+/g, ' ').replace(/[|>]/g, '/').slice(0, 30);
+      var k = w.toLowerCase();
+      if (w && !seen[k]) { seen[k] = 1; items.push(w); if (h) hints[w] = h; }
     }
-    return out;
+    return { items: items, hints: hints };
   };
+  L.parseItems = function (text) { return L.parseCards(text).items; };
 
   L.fmtTime = function (sec) {
     sec = Math.max(0, Math.ceil(sec));
