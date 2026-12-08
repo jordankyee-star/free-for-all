@@ -1,0 +1,1043 @@
+// Free For All: app shell and the five games.
+{
+'use strict';
+const C = window.FFA_CONTENT, L = window.FFAL;
+const app = document.getElementById('app');
+const modalEl = document.getElementById('modal');
+const fxEl = document.getElementById('fx');
+const toastEl = document.getElementById('toast');
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const plural = (n, w, p) => n + ' ' + (n === 1 ? w : (p || w + 's'));
+
+/* ---------- storage (this browser only; the app works without it) ---------- */
+const store = {
+  get(k, d) { try { const v = localStorage.getItem('ffa.' + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
+  set(k, v) { try { localStorage.setItem('ffa.' + k, JSON.stringify(v)); } catch (e) { /* storage blocked */ } }
+};
+
+/* ---------- the five games ---------- */
+const MODES = {
+  imp: { name: 'Imposter', color: 'var(--red)', letter: 'i', art: 'spr-imp', meta: '3+ players', blurb: 'Everyone gets the secret word except the imposter. Give clues, bluff, vote them out.' },
+  vibe: { name: 'Vibe Check', color: 'var(--pink)', letter: '', art: 'spr-vibe', meta: '2+ players', blurb: 'One clue, one hidden spot on a scale. Get your crew to land on it.' },
+  bid: { name: 'Bid Draft', color: 'var(--gold)', letter: 'd', art: 'spr-bid', meta: '2 to 8 players', blurb: 'Same budget for everyone. Bid out loud, build the best team, then vote.' },
+  rank: { name: 'Blind Rank', color: 'var(--cyan)', letter: 'r', art: 'spr-rank', meta: '1+ players', blurb: 'Rank each card the moment it shows up. No peeking ahead, no take-backs.' },
+  head: { name: 'Forehead Frenzy', color: 'var(--lime)', letter: 'h', art: 'spr-head', meta: '2+ players', blurb: 'Phone on your forehead. Friends shout clues. Beat the clock.' }
+};
+const ORDER = ['imp', 'vibe', 'bid', 'rank', 'head'];
+const MIN_ITEMS = { i: 2, h: 15, r: 5, d: 8 };
+const LETTER_NAME = { i: 'Imposter', h: 'Forehead Frenzy', r: 'Blind Rank', d: 'Bid Draft' };
+const RULES = {
+  imp: { title: 'How to play Imposter', steps: [
+    'Pass the phone around. Everyone secretly sees the same secret word, except the imposter.',
+    'Going around the circle, each player says one word or short phrase linked to the secret word. Prove you know it without making it easy.',
+    'After two laps, argue it out. Then everyone points at their suspect on the count of three.',
+    'If the imposter gets caught, they get one guess at the secret word. Guess right and they still win.'
+  ], tip: 'Decoy word mode: the imposter gets a different word from the same category and has no idea they are the odd one out.' },
+  vibe: { title: 'How to play Vibe Check', steps: [
+    'Each round one clue giver secretly sees a scale between two opposites, like Cold to Hot, and where a hidden target sits on it.',
+    'They give one clue that lands on that spot. Target near Hot? Maybe "hot sauce". Just past the middle? Maybe "bath water".',
+    'Everyone else talks it over and drags the marker to where they think the target is.',
+    'Lock it in to reveal. The center of the target scores 4, then 3, 2 and 1 as you get further out.'
+  ], tip: 'With two teams, teams take turns. Most points after the last round wins.' },
+  bid: { title: 'How to play Bid Draft', steps: [
+    'Everyone starts with the same budget. Cards from the category come up one at a time.',
+    'Bid out loud, auction style. When the bidding stops, tap the winner, set the price and hit Sold.',
+    'You have to keep at least $1 for every empty spot on your team, so the app shows each player\'s max bid.',
+    'When every team is full, pass the phone and vote in secret for the best team. No voting for yourself.'
+  ], tip: 'Nobody wants a card? Skip it. Tapped the wrong person? Undo.' },
+  rank: { title: 'How to play Blind Rank', steps: [
+    'Cards show up one at a time. Put each one in a ranking spot the moment you see it.',
+    'No moving things later and no peeking at what comes next. That is where the pain comes from.',
+    'Play together and fight over every spot, or pass the phone so everyone ranks the same cards in secret.',
+    'In pass mode you find out who agrees with the group, who has the hottest takes and who shares a brain.'
+  ], tip: '' },
+  head: { title: 'How to play Forehead Frenzy', steps: [
+    'The guesser holds the phone sideways on their forehead, screen facing out.',
+    'Everyone else gives clues: describe it, act it out, hum it. No saying the word or any part of it.',
+    'Got it? Tap the bottom half of the screen. Stuck? Tap the top half to pass.',
+    'Get as many as you can before time runs out, then hand the phone to the next guesser.'
+  ], tip: '' }
+};
+
+/* ---------- categories ---------- */
+const BUILTIN = C.cats.map(c => ({ id: c.id, name: c.name, emoji: c.emoji, modes: c.m, rank: c.r || '1 = best', draft: c.d || '', items: c.items.split('|').map(s => s.trim()).filter(Boolean) }));
+const BUILTIN_CARDS = BUILTIN.reduce((s, c) => s + c.items.length, 0);
+function customCats() {
+  return S.custom.map(c => ({ id: c.id, name: c.name, emoji: c.emoji || '⭐', modes: 'ihrd', rank: '1 = best', draft: 'Draft the best lineup from ' + c.name + '.', items: c.items, custom: true }));
+}
+function allCats() { return customCats().concat(BUILTIN); }
+function catById(id) { return allCats().find(c => c.id === id) || null; }
+function catsFor(letter) { return allCats().filter(c => c.modes.indexOf(letter) >= 0 && c.items.length >= MIN_ITEMS[letter]); }
+function pickCat(mode, letter) { const cats = catsFor(letter); return cats.find(c => c.id === S.cfg[mode].cat) || cats[0]; }
+function fitsIn(c) { return ['i', 'h', 'r', 'd'].filter(l => c.modes.indexOf(l) >= 0 && c.items.length >= MIN_ITEMS[l]); }
+function modesText(c) { const f = fitsIn(c).map(l => LETTER_NAME[l]); return f.length ? 'Works in ' + f.join(', ') : 'Too few cards for any game yet'; }
+
+/* ---------- state ---------- */
+const DEF = {
+  imp: { cats: [], imps: 1, hint: 'cat', timer: 0 },
+  vibe: { teams: false, rounds: 8, trounds: 5, t1: 'Team 1', t2: 'Team 2' },
+  bid: { cat: 'heroes', budget: 100, slots: 5 },
+  rank: { cat: 'fastfood', size: 7, solo: true },
+  head: { cats: [], time: 60, rot: 1 }
+};
+const asArr = (v, d) => Array.isArray(v) ? v : d;
+const S = {
+  screen: 'home', mode: null, g: null, modal: null, edit: null, focus: null, peekOpen: false, find: {},
+  players: asArr(store.get('players', []), []).filter(p => typeof p === 'string').slice(0, 20),
+  custom: asArr(store.get('custom', []), []).filter(c => c && typeof c.name === 'string' && Array.isArray(c.items)),
+  sound: store.get('sound', true) !== false,
+  used: store.get('used', {}) || {},
+  cfg: {}
+};
+const savedCfg = store.get('cfg', {}) || {};
+for (const k in DEF) S.cfg[k] = Object.assign({}, DEF[k], savedCfg[k] || {});
+S.cfg.imp.cats = asArr(S.cfg.imp.cats, []);
+S.cfg.head.cats = asArr(S.cfg.head.cats, []);
+const T = {}; // timers and handles, never saved
+const saveCfg = () => store.set('cfg', S.cfg);
+const savePlayers = () => store.set('players', S.players);
+
+/* ---------- cards without repeats: unseen cards first, across sessions ---------- */
+function draw(ids, n) {
+  const fresh = [], old = [];
+  ids.forEach(id => {
+    const cat = catById(id); if (!cat) return;
+    let used = new Set(S.used[id] || []);
+    if (cat.items.every(w => used.has(w))) { S.used[id] = []; used = new Set(); }
+    cat.items.forEach(w => (used.has(w) ? old : fresh).push({ w, c: id }));
+  });
+  const out = L.shuffle(fresh).concat(L.shuffle(old));
+  return n == null ? out : out.slice(0, n);
+}
+function markUsed(list) {
+  list.forEach(x => { const a = S.used[x.c] || (S.used[x.c] = []); if (a.indexOf(x.w) < 0) a.push(x.w); });
+  store.set('used', S.used);
+}
+
+/* ---------- sound, buzz, confetti, toast ---------- */
+let AC = null;
+function audioUnlock() {
+  if (!S.sound) return;
+  try {
+    if (!AC) { const Ctx = window.AudioContext || window.webkitAudioContext; if (!Ctx) return; AC = new Ctx(); }
+    if (AC.state === 'suspended') AC.resume().catch(() => {});
+  } catch (e) { AC = null; }
+}
+function tone(f, dur, type, vol, delay, slide) {
+  if (!S.sound || !AC) return;
+  try {
+    const t0 = AC.currentTime + (delay || 0), o = AC.createOscillator(), g = AC.createGain();
+    o.type = type || 'triangle';
+    o.frequency.setValueAtTime(f, t0);
+    if (slide) o.frequency.exponentialRampToValueAtTime(slide, t0 + dur);
+    g.gain.setValueAtTime(0.0001, t0);
+    g.gain.exponentialRampToValueAtTime(vol || 0.15, t0 + 0.012);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+    o.connect(g); g.connect(AC.destination);
+    o.start(t0); o.stop(t0 + dur + 0.05);
+  } catch (e) { /* audio refused */ }
+}
+const SFX = {
+  tap: () => tone(660, 0.05, 'triangle', 0.07),
+  flip: () => tone(520, 0.09, 'triangle', 0.09, 0, 780),
+  ok: () => { tone(784, 0.1, 'triangle', 0.2); tone(1175, 0.18, 'triangle', 0.18, 0.09); },
+  pass: () => tone(330, 0.22, 'sawtooth', 0.06, 0, 196),
+  tick: () => tone(1250, 0.04, 'square', 0.035),
+  count: () => tone(523, 0.14, 'triangle', 0.17),
+  go: () => tone(1046, 0.3, 'triangle', 0.2),
+  buzz: () => { tone(147, 0.55, 'sawtooth', 0.12); tone(152, 0.55, 'square', 0.05); },
+  reveal: () => [523, 659, 784, 1046].forEach((f, i) => tone(f, 0.18, 'triangle', 0.14, i * 0.09)),
+  sold: () => { tone(1318, 0.07, 'square', 0.05); tone(1760, 0.24, 'triangle', 0.14, 0.07); },
+  win: () => [659, 784, 988, 1318].forEach((f, i) => tone(f, 0.22, 'triangle', 0.14, i * 0.11))
+};
+function haptic(ms) { try { if (navigator.vibrate) navigator.vibrate(ms); } catch (e) { /* no vibration */ } }
+function confetti(n) {
+  if (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const cols = ['#ff5a47', '#ff74b8', '#ffc93a', '#45d4ff', '#bdf23f', '#ffffff'];
+  let h = '';
+  for (let i = 0; i < (n || 80); i++) {
+    const x = (Math.random() * 100).toFixed(1), dx = ((Math.random() - 0.5) * 50).toFixed(1), r = Math.round(Math.random() * 900 - 450);
+    const d = (1.4 + Math.random() * 1.3).toFixed(2), dl = (Math.random() * 0.35).toFixed(2);
+    h += `<i style="left:${x}vw;--dx:${dx}vw;--r:${r}deg;--d:${d}s;animation-delay:${dl}s;background:${cols[i % cols.length]}"></i>`;
+  }
+  fxEl.innerHTML = h;
+  clearTimeout(T.fx); T.fx = setTimeout(() => { fxEl.innerHTML = ''; }, 3300);
+}
+function toast(msg) {
+  toastEl.textContent = msg; toastEl.classList.add('on');
+  clearTimeout(T.toast); T.toast = setTimeout(() => toastEl.classList.remove('on'), 2400);
+}
+function copyText(text, okMsg) {
+  const fallback = () => { S.modal = { t: 'copy', text }; renderModal(); };
+  try {
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(() => toast(okMsg), fallback);
+    else fallback();
+  } catch (e) { fallback(); }
+}
+function bump(el) { el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop'); }
+function wake(on) {
+  try {
+    if (on) { if (!T.wl && navigator.wakeLock) navigator.wakeLock.request('screen').then(l => { T.wl = l; }).catch(() => {}); }
+    else if (T.wl) { T.wl.release().catch(() => {}); T.wl = null; }
+  } catch (e) { /* screen may sleep */ }
+}
+function stopTimers() {
+  clearInterval(T.imp); clearInterval(T.hd);
+  clearTimeout(T.cd); clearTimeout(T.flash); clearTimeout(T.end);
+  wake(false);
+}
+
+/* ---------- rendering ---------- */
+const V = {}, SETUP = {}, GAME = {}, A = {}, BIND = {};
+function render() {
+  const m = (S.screen === 'setup' || S.screen === 'game') && MODES[S.mode] ? S.mode : null;
+  app.style.setProperty('--c', m ? MODES[m].color : 'var(--gold)');
+  app.className = 'scr-' + S.screen;
+  app.innerHTML = (V[S.screen] || V.home)();
+  renderModal();
+  after();
+}
+function go(screen) { S.screen = screen; render(); window.scrollTo(0, 0); }
+function after() {
+  if (S.focus) { const el = document.getElementById(S.focus); S.focus = null; if (el) { try { el.focus({ preventScroll: true }); } catch (e) { el.focus(); } } }
+  document.querySelectorAll('[data-filter]').forEach(inp => { const q = S.find[inp.id]; if (q) { inp.value = q; applyFilter(inp); } });
+  const g = S.g;
+  if (S.screen === 'game' && g) {
+    if (g.mode === 'vibe' && g.phase === 'guess') bindScale();
+    if (g.mode === 'head' && (g.phase === 'count' || g.phase === 'play' || g.phase === 'end')) bindStage();
+  }
+}
+
+const top = (title, mode) => `<div class="top"><button class="btn ghost sm" data-a="go" data-v="home">‹ Games</button><h2>${esc(title)}</h2>${mode ? `<button class="btn ghost sm" data-a="rules" data-v="${mode}">Rules</button>` : ''}</div>`;
+const gtop = title => `<div class="top"><button class="btn ghost sm" data-a="quit">Quit</button><h2>${esc(title)}</h2><button class="btn ghost sm" data-a="rules" data-v="${S.mode}">Rules</button></div>`;
+const panel = (title, sub, body) => `<section class="panel"><h3>${esc(title)}${sub ? ` <small>${esc(sub)}</small>` : ''}</h3>${body}</section>`;
+const optRow = (label, body, note) => `<div class="opt"><span class="lbl2">${esc(label)}</span>${body}${note ? `<p class="note">${esc(note)}</p>` : ''}</div>`;
+const cta = (action, label, why) => `<div class="cta"><button class="btn big go" data-a="${action}" ${why ? 'disabled' : ''}>${esc(label)}</button>${why ? `<p class="why">${esc(why)}</p>` : ''}</div>`;
+function seg(path, opts, cur) {
+  const [mode, key] = path.split('.');
+  if (cur === undefined) cur = S.cfg[mode][key];
+  return `<div class="seg" role="group">${opts.map(o => { const on = o[0] === cur; return `<button class="chip ${on ? 'on' : ''}" data-a="opt" data-v="${path}:${o[0]}" aria-pressed="${on}" ${o[2] ? 'disabled' : ''}>${esc(o[1])}</button>`; }).join('')}</div>`;
+}
+function playerEditor() {
+  const p = S.players;
+  const chips = p.length ? `<div class="chips">${p.map((n, i) => `<span class="pchip">${esc(n)}<button class="x" data-a="delPlayer" data-v="${i}" aria-label="Remove ${esc(n)}">×</button></span>`).join('')}</div>` : '';
+  const more = p.length
+    ? `<div class="row" style="margin-top:12px"><button class="btn sm" data-a="shufflePlayers">Shuffle order</button><button class="btn sm" data-a="clearPlayers">Clear all</button></div>`
+    : `<div class="quick">No names? Just number us: ${[3, 4, 5, 6, 8].map(k => `<button class="chip" data-a="quickPlayers" data-v="${k}">${k}</button>`).join('')}</div>`;
+  return `${chips}<form class="addrow" data-submit="addPlayer"><input type="text" id="pl-new" maxlength="16" placeholder="Add a name" autocomplete="off" autocapitalize="words" enterkeyhint="done" aria-label="Player name"><button class="btn sm go" type="submit">Add</button></form>${more}`;
+}
+function catPicker(mode, letter, multi) {
+  const cats = catsFor(letter), cfg = S.cfg[mode];
+  const sel = multi ? cfg.cats.filter(id => cats.some(c => c.id === id)) : [];
+  const chips = cats.map(c => {
+    const on = multi ? sel.indexOf(c.id) >= 0 : cfg.cat === c.id;
+    return `<button class="chip ${on ? 'on' : ''}" data-a="catPick" data-v="${mode}:${esc(c.id)}" data-name="${esc(c.name.toLowerCase())}" aria-pressed="${on}"><span aria-hidden="true">${esc(c.emoji)}</span>${esc(c.name)}<span class="n">${c.items.length}</span></button>`;
+  }).join('');
+  const lead = multi
+    ? `<button class="chip ${sel.length ? '' : 'on'}" data-a="catMix" data-v="${mode}" aria-pressed="${!sel.length}">Mix of everything</button>`
+    : `<button class="chip" data-a="catRandom" data-v="${mode}:${letter}">Surprise me</button>`;
+  return `<input type="search" class="find" id="find-${mode}" data-filter="1" placeholder="Search ${cats.length} categories" aria-label="Search categories" autocomplete="off"><div class="chips">${lead}${chips}</div>`;
+}
+function applyFilter(inp) {
+  const q = inp.value.trim().toLowerCase(), box = inp.nextElementSibling;
+  if (!box) return;
+  box.querySelectorAll('[data-name]').forEach(ch => { ch.hidden = !!q && ch.dataset.name.indexOf(q) < 0; });
+}
+
+/* ---------- install as a phone app (only when opened on its own website) ---------- */
+let framed = true;
+try { framed = window.self !== window.top; } catch (e) { framed = true; }
+let installEvt = null;
+const standalone = () => (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true;
+const isIOS = () => /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvt = e; if (S.screen === 'home') render(); });
+function installCard() {
+  if (framed || standalone() || store.get('hideInstall', false)) return '';
+  if (installEvt) return '<div class="install"><p>Install Free For All as an app: full screen, and it works with no signal.</p><div class="row"><button class="btn sm go" data-a="install">Install</button><button class="btn sm ghost" data-a="hideInstall">Not now</button></div></div>';
+  if (isIOS()) return '<div class="install"><p>Put it on your home screen: tap the Share button, then <b>Add to Home Screen</b>. It opens full screen and works with no signal.</p><div class="row"><button class="btn sm ghost" data-a="hideInstall">Got it</button></div></div>';
+  return '';
+}
+A.install = () => {
+  if (!installEvt) return;
+  const ev = installEvt;
+  ev.prompt();
+  ev.userChoice.then(() => { installEvt = null; render(); }, () => { installEvt = null; render(); });
+};
+A.hideInstall = () => { store.set('hideInstall', true); render(); };
+
+/* ---------- home, players, categories ---------- */
+V.home = () => `
+  <header>
+    <div class="home-top"><h1 class="logo">Free For All</h1><svg class="fan" viewBox="0 0 120 84" aria-hidden="true"><use href="#spr-fan"/></svg></div>
+    <p class="sub">Five pass-the-phone party games. ${BUILTIN.length} categories, every one unlocked. No ads.</p>
+    ${installCard()}
+  </header>
+  <section class="decks" aria-label="Games">${ORDER.map(k => { const m = MODES[k]; return `<button class="deck" style="--c:${m.color}" data-a="setup" data-v="${k}"><span><span class="deck-name">${m.name}</span><span class="deck-blurb">${m.blurb}</span><span class="deck-meta">${m.meta}</span></span><svg viewBox="0 0 160 120" aria-hidden="true"><use href="#${m.art}"/></svg></button>`; }).join('')}</section>
+  <nav class="util" aria-label="More">
+    <button class="btn ghost sm" data-a="go" data-v="players">Players · ${S.players.length}</button>
+    <button class="btn ghost sm" data-a="go" data-v="cats">Categories · ${allCats().length}</button>
+    <button class="btn ghost sm" data-a="sound" aria-pressed="${S.sound}">Sound ${S.sound ? 'on' : 'off'}</button>
+  </nav>
+  <p class="foot">Players, settings and your own categories are saved on this device.</p>`;
+
+V.players = () => top('Players')
+  + panel("Who's playing?", plural(S.players.length, 'player'), playerEditor() + '<p class="note">Every game uses this list.</p>')
+  + `<div class="cta"><button class="btn big go" data-a="go" data-v="home">Done</button></div>`;
+
+function catRow(c, act) {
+  const dots = ['i', 'h', 'r', 'd'].map(l => { const k = ORDER.find(m => MODES[m].letter === l); return `<i class="md ${fitsIn(c).indexOf(l) >= 0 ? '' : 'off'}" style="background:${MODES[k].color}"></i>`; }).join('');
+  return `<button class="crow" data-a="${act}" data-v="${esc(c.id)}" aria-label="${esc(c.name)}, ${plural(c.items.length, 'card')}. ${esc(modesText(c))}"><span class="em" aria-hidden="true">${esc(c.emoji)}</span><span><span class="cn">${esc(c.name)}</span><span class="cm">${dots}</span></span><span class="cc">${c.items.length}</span></button>`;
+}
+V.cats = () => {
+  const key = `<div class="keyrow">${['i', 'h', 'r', 'd'].map(l => { const k = ORDER.find(m => MODES[m].letter === l); return `<span><i class="md" style="background:${MODES[k].color}"></i>${MODES[k].name}</span>`; }).join('')}</div>`;
+  return top('Categories')
+    + panel('Your categories', plural(S.custom.length, 'category', 'categories'),
+      (S.custom.length ? `<div>${customCats().map(c => catRow(c, 'catEdit')).join('')}</div>` : '<p class="note" style="margin-top:0">Make your own for inside jokes, your friend group or your class. They show up in every game.</p>')
+      + '<div class="row" style="margin-top:12px"><button class="btn sm go" data-a="catNew">New category</button></div>')
+    + panel('Built in', `${BUILTIN.length} categories · ${BUILTIN_CARDS.toLocaleString()} cards`, key + `<div>${BUILTIN.map(c => catRow(c, 'catView')).join('')}</div>`)
+    + panel('Saved on this device', '', '<p class="note" style="margin-top:0">Players, settings and your categories live in this browser. Copy a backup to keep them safe.</p><div class="row" style="margin-top:12px"><button class="btn sm" data-a="backup">Copy backup</button><button class="btn sm" data-a="restore">Restore</button><button class="btn sm" data-a="forget">Reset seen cards</button></div>');
+};
+function ceCount(text) {
+  const n = L.parseItems(text).length;
+  const f = ['i', 'h', 'r', 'd'].filter(l => n >= MIN_ITEMS[l]).map(l => LETTER_NAME[l]);
+  return `${plural(n, 'card')}. ${f.length ? 'Works in ' + f.join(', ') + '.' : 'Add at least 2 to play.'}${n < MIN_ITEMS.h ? ` Forehead Frenzy needs ${MIN_ITEMS.h}.` : ''}`;
+}
+V.catEdit = () => {
+  const e = S.edit || { id: null, name: '', emoji: '', text: '' };
+  return `<div class="top"><button class="btn ghost sm" data-a="go" data-v="cats">‹ Back</button><h2>${e.id ? 'Edit category' : 'New category'}</h2></div>
+  <section class="panel"><label for="ce-name" style="margin-top:0">Name</label><input type="text" id="ce-name" data-bind="ceName" maxlength="32" value="${esc(e.name)}" placeholder="Inside jokes" autocomplete="off">
+  <label for="ce-emoji">Icon</label><input type="text" id="ce-emoji" data-bind="ceEmoji" maxlength="8" value="${esc(e.emoji)}" placeholder="One emoji" autocomplete="off">
+  <label for="ce-items">Cards, one per line</label><textarea id="ce-items" data-bind="ceText" placeholder="The group chat&#10;Coach's whistle&#10;Grandma's lasagna">${esc(e.text)}</textarea>
+  <p class="note" id="ce-count">${ceCount(e.text)}</p></section>
+  <div class="cta"><button class="btn big go" data-a="catSave">Save category</button>${e.id ? '<div class="row c" style="margin-top:10px"><button class="btn ghost sm" data-a="catDel">Delete this category</button></div>' : ''}</div>`;
+};
+V.setup = () => (SETUP[S.mode] || V.home)();
+V.game = () => (S.g && GAME[S.g.mode] ? GAME[S.g.mode]() : V.home());
+
+/* ---------- setup screens ---------- */
+SETUP.imp = () => {
+  const cfg = S.cfg.imp, n = S.players.length, maxI = L.maxImposters(Math.max(n, 3)), imps = Math.min(cfg.imps, maxI);
+  return top('Imposter', 'imp')
+    + panel('Players', n >= 3 ? plural(n, 'player') : '3 or more', playerEditor())
+    + panel('Categories', cfg.cats.length ? cfg.cats.length + ' picked' : 'mix of everything', catPicker('imp', 'i', true))
+    + panel('Options', '',
+      optRow('Imposters', seg('imp.imps', [1, 2, 3].map(k => [k, String(k), k > maxI]), imps), n >= 3 && maxI < 3 ? `More imposters unlock at ${maxI === 1 ? 5 : 7} players.` : '')
+      + optRow('The imposter gets', seg('imp.hint', [['cat', 'The category'], ['none', 'Nothing'], ['under', 'A decoy word']]), cfg.hint === 'under' ? 'Decoy word: the imposter sees a similar word from the same category and does not know they are the imposter.' : '')
+      + optRow('Discussion timer', seg('imp.timer', [[0, 'Off'], [2, '2 min'], [3, '3 min'], [5, '5 min']])))
+    + cta('impStart', 'Deal the cards', n < 3 ? 'Add at least 3 players' : '');
+};
+SETUP.vibe = () => {
+  const cfg = S.cfg.vibe;
+  return top('Vibe Check', 'vibe')
+    + `<div class="scale">${zones(72)}<div class="ticks"></div>${needle(65)}</div><div class="ends"><span class="end">Cold</span><span class="end r">Hot</span></div><p class="lead" style="margin:10px 0 18px">Example: the clue “bath water” landed close to the target.</p>`
+    + panel('Play as', '', seg('vibe.teams', [[false, 'One big team'], [true, 'Two teams']])
+      + (cfg.teams ? `<label for="vb-t1">Team names</label><div class="row"><input type="text" id="vb-t1" data-bind="t1" maxlength="14" value="${esc(cfg.t1)}" aria-label="Team 1 name" style="flex:1 1 8em"><input type="text" id="vb-t2" data-bind="t2" maxlength="14" value="${esc(cfg.t2)}" aria-label="Team 2 name" style="flex:1 1 8em"></div>` : ''))
+    + panel('Length', '', cfg.teams ? seg('vibe.trounds', [[3, '3 turns each'], [5, '5 each'], [7, '7 each']]) : seg('vibe.rounds', [[5, '5 rounds'], [8, '8 rounds'], [10, '10 rounds']]))
+    + cta('vibeStart', 'Start', '');
+};
+SETUP.bid = () => {
+  const cfg = S.cfg.bid, n = S.players.length, cat = pickCat('bid', 'd'), need = n * cfg.slots;
+  const why = n < 2 ? 'Add at least 2 players' : n > 8 ? 'Bid Draft is for up to 8 players' : need > cat.items.length ? `${cat.name} has ${cat.items.length} cards but you need ${need}. Pick a smaller team size.` : '';
+  return top('Bid Draft', 'bid')
+    + panel('Players', '2 to 8', playerEditor())
+    + panel('Category', '', `<p class="goal-in">${esc(cat.emoji)} <b>${esc(cat.name)}</b>: ${esc(cat.draft)}</p>` + catPicker('bid', 'd', false))
+    + panel('Rules', '', optRow('Budget each', seg('bid.budget', [[50, '$50'], [100, '$100'], [200, '$200']]))
+      + optRow('Team size', seg('bid.slots', [[3, '3'], [4, '4'], [5, '5'], [6, '6']]), n >= 2 ? `${need} cards get drafted.` : ''))
+    + cta('bidStart', 'Start the auction', why);
+};
+SETUP.rank = () => {
+  const cfg = S.cfg.rank, cat = pickCat('rank', 'r'), n = S.players.length;
+  return top('Blind Rank', 'rank')
+    + panel('Category', '', `<p class="goal-in">${esc(cat.emoji)} <b>${esc(cat.name)}</b>: ${esc(cat.rank)}</p>` + catPicker('rank', 'r', false))
+    + panel('Options', '', optRow('Cards to rank', seg('rank.size', [[5, '5'], [7, '7'], [10, '10']]))
+      + optRow('Play style', seg('rank.solo', [[true, 'Together, one list'], [false, 'Pass and compare']])))
+    + (cfg.solo ? '' : panel('Rankers', '2 or more', playerEditor()))
+    + cta('rankStart', 'Start ranking', !cfg.solo && n < 2 ? 'Add at least 2 players to compare' : '');
+};
+SETUP.head = () => {
+  const cfg = S.cfg.head;
+  return top('Forehead Frenzy', 'head')
+    + panel('Categories', cfg.cats.length ? cfg.cats.length + ' picked' : 'mix of everything', catPicker('head', 'h', true))
+    + panel('Round length', '', seg('head.time', [[30, '30 sec'], [60, '60 sec'], [90, '90 sec'], [120, '2 min']]))
+    + panel('Guessers', 'optional, for a scoreboard', playerEditor())
+    + cta('headStart', "Let's go", '');
+};
+
+/* ---------- Imposter ---------- */
+A.impStart = () => {
+  const cfg = S.cfg.imp, n = S.players.length;
+  if (n < 3) return;
+  const pool = catsFor('i');
+  let ids = cfg.cats.filter(id => pool.some(c => c.id === id));
+  if (!ids.length) ids = pool.map(c => c.id);
+  const catId = L.pick(ids), cat = catById(catId), word = draw([catId], 1)[0];
+  markUsed([word]);
+  stopTimers();
+  S.g = {
+    mode: 'imp', names: S.players.slice(), cat: catId, word: word.w, hint: cfg.hint,
+    alt: cfg.hint === 'under' ? L.pick(cat.items.filter(w => w !== word.w)) : null,
+    imps: L.sample(S.players.map((_, i) => i), Math.min(cfg.imps, L.maxImposters(n))),
+    i: 0, who: 0, peek: false, phase: 'pass', starter: Math.floor(Math.random() * n),
+    timer: cfg.timer * 60, left: cfg.timer * 60, run: false, counted: false
+  };
+  S.mode = 'imp'; go('game');
+};
+GAME.imp = () => {
+  const g = S.g, n = g.names.length, cat = catById(g.cat) || { name: 'Mystery', emoji: '?' }, head = gtop('Imposter');
+  if (g.phase === 'pass') {
+    const nm = g.names[g.i];
+    return head + `<div class="stage"><p class="kick">Card ${g.i + 1} of ${n}</p><h2 class="huge">Pass the phone to ${esc(nm)}</h2><p class="lead">Everyone else, look away.</p><button class="btn big go" data-a="impShow">I'm ${esc(nm)}. Show my card</button></div>`;
+  }
+  if (g.phase === 'card') {
+    const idx = g.peek ? g.who : g.i, isImp = g.imps.indexOf(idx) >= 0, nm = esc(g.names[idx]);
+    let card;
+    if (g.hint === 'under') card = `<div class="bigcard pop"><p class="lbl">${nm}, your secret word is</p><p class="word">${esc(isImp ? g.alt : g.word)}</p><p class="cat">${esc(cat.emoji)} ${esc(cat.name)}</p></div>`;
+    else if (isImp) card = `<div class="bigcard alert pop"><p class="lbl">Shh, ${nm}. You are</p><p class="word">The imposter</p><p class="cat">${g.hint === 'cat' ? 'Category: ' + esc(cat.emoji) + ' ' + esc(cat.name) : 'No hint. Listen closely and blend in.'}</p></div>`;
+    else card = `<div class="bigcard pop"><p class="lbl">${nm}, the secret word is</p><p class="word">${esc(g.word)}</p><p class="cat">${esc(cat.emoji)} ${esc(cat.name)}</p></div>`;
+    const last = !g.peek && g.i === n - 1;
+    return head + `<div class="stage">${card}<button class="btn big" data-a="impHide">${g.peek ? 'Hide it' : last ? "Hide it. Everyone's in" : 'Hide it and pass it on'}</button></div>`;
+  }
+  if (g.phase === 'clues') {
+    return head + `<div class="stage"><p class="kick">Everyone has seen a card</p><h2 class="huge">${esc(g.names[g.starter])} goes first</h2>
+      <section class="panel"><ol class="steps"><li>Go around the circle. Each person says one word or short phrase linked to the secret word.</li><li>Do two laps, then argue about who sounded off.</li><li>When you're ready, vote together.</li></ol></section>
+      ${g.timer ? `<section class="panel timer"><output id="imp-time">${L.fmtTime(g.left)}</output><div class="row"><button class="btn sm go" id="imp-tbtn" data-a="impTimer">${g.run ? 'Pause' : g.left <= 0 ? 'Restart' : 'Start timer'}</button><button class="btn sm" data-a="impAdd">+30s</button></div></section>` : ''}
+      <button class="btn big go" data-a="impVote">Time to vote</button><button class="btn ghost" data-a="impPeek">Someone forgot their word</button></div>`;
+  }
+  if (g.phase === 'peek') {
+    return head + `<div class="stage"><h2 class="huge">Who needs another look?</h2><p class="lead">Only that person should see the next screen.</p><div class="names">${g.names.map((nm, i) => `<button class="btn" data-a="impPeekPick" data-v="${i}">${esc(nm)}</button>`).join('')}</div><button class="btn ghost" data-a="impBack">Never mind</button></div>`;
+  }
+  if (g.phase === 'vote') {
+    return head + `<div class="stage"><h2 class="huge">Point at the imposter</h2><p class="lead">Everyone points at once on three. Whoever gets the most fingers is accused.</p><div class="count" id="imp-count">${g.counted ? 'Point!' : '3'}</div>${g.counted ? '<button class="btn big go" data-a="impReveal">Reveal the imposter</button>' : '<button class="btn big go" id="imp-cbtn" data-a="impCount">Count us down</button>'}</div>`;
+  }
+  const who = g.imps.slice().sort((a, b) => a - b).map(i => g.names[i]);
+  return head + `<div class="stage"><div class="bigcard alert pop"><p class="lbl">The imposter${who.length > 1 ? 's were' : ' was'}</p><p class="word">${esc(who.join(' & '))}</p></div>
+    <section class="panel"><p>The secret word was <b>${esc(g.word)}</b> (${esc(cat.name)}).</p>${g.hint === 'under' ? `<p class="note">The decoy word was <b>${esc(g.alt)}</b>.</p>` : '<p class="note">Caught? The imposter gets one guess at the secret word. A right answer steals the win.</p>'}</section>
+    <button class="btn big go" data-a="impStart">Play again</button><button class="btn ghost" data-a="setup" data-v="imp">Change settings</button></div>`;
+};
+A.impShow = () => { S.g.phase = 'card'; render(); SFX.flip(); };
+A.impHide = () => {
+  const g = S.g;
+  if (g.peek) { g.peek = false; g.phase = 'clues'; }
+  else { g.i++; g.phase = g.i >= g.names.length ? 'clues' : 'pass'; }
+  render();
+};
+A.impPeek = () => { S.g.phase = 'peek'; render(); };
+A.impBack = () => { S.g.phase = 'clues'; render(); };
+A.impPeekPick = v => { const g = S.g; g.who = +v; g.peek = true; g.phase = 'card'; render(); SFX.flip(); };
+function impShowTime() {
+  const g = S.g, o = document.getElementById('imp-time'), b = document.getElementById('imp-tbtn');
+  if (o) o.textContent = L.fmtTime(g.left);
+  if (b) b.textContent = g.run ? 'Pause' : g.left <= 0 ? 'Restart' : 'Start timer';
+}
+function impTick() {
+  const g = S.g;
+  if (!g || g.mode !== 'imp' || !g.run) { clearInterval(T.imp); return; }
+  const now = Date.now(); g.left -= (now - g.stamp) / 1000; g.stamp = now;
+  if (g.left <= 0) { g.left = 0; g.run = false; clearInterval(T.imp); SFX.buzz(); haptic(400); toast("Time's up. Go to the vote"); }
+  impShowTime();
+}
+A.impTimer = () => {
+  const g = S.g;
+  if (g.run) { g.run = false; clearInterval(T.imp); }
+  else { if (g.left <= 0) g.left = g.timer; g.run = true; g.stamp = Date.now(); clearInterval(T.imp); T.imp = setInterval(impTick, 250); }
+  impShowTime();
+};
+A.impAdd = () => { S.g.left += 30; impShowTime(); };
+A.impVote = () => { const g = S.g; g.run = false; clearInterval(T.imp); g.phase = 'vote'; g.counted = false; render(); };
+A.impCount = () => {
+  const g = S.g, btn = document.getElementById('imp-cbtn');
+  if (btn) btn.disabled = true;
+  let n = 3;
+  const step = () => {
+    const el = document.getElementById('imp-count');
+    if (!el || S.g !== g) return;
+    if (n > 0) { el.textContent = n; bump(el); SFX.count(); n--; T.cd = setTimeout(step, 850); }
+    else { el.textContent = 'Point!'; bump(el); SFX.go(); haptic(200); g.counted = true; T.cd = setTimeout(() => { if (S.g === g && g.phase === 'vote') render(); }, 1000); }
+  };
+  step();
+};
+A.impReveal = () => { S.g.phase = 'reveal'; render(); SFX.reveal(); confetti(); };
+
+/* ---------- Vibe Check ---------- */
+function vbOrder() {
+  const all = C.spectra.map((_, i) => i);
+  let used = new Set(S.used.__vibe || []);
+  if (all.every(i => used.has(i))) { S.used.__vibe = []; used = new Set(); }
+  return L.shuffle(all.filter(i => !used.has(i))).concat(L.shuffle(all.filter(i => used.has(i))));
+}
+function vbDeal() {
+  const g = S.g;
+  if (g.di >= g.deck.length) { g.deck = vbOrder(); g.di = 0; }
+  const idx = g.deck[g.di++];
+  g.card = C.spectra[idx]; g.target = L.vibeTarget();
+  const u = S.used.__vibe || (S.used.__vibe = []);
+  if (u.indexOf(idx) < 0) { u.push(idx); store.set('used', S.used); }
+}
+A.vibeStart = () => {
+  const cfg = S.cfg.vibe;
+  stopTimers();
+  S.g = { mode: 'vibe', teams: !!cfg.teams, names: [cfg.t1 || 'Team 1', cfg.t2 || 'Team 2'], turns: cfg.teams ? cfg.trounds * 2 : cfg.rounds, turn: 0, scores: [0, 0], deck: vbOrder(), di: 0, card: null, target: 50, guess: 50, clue: '', phase: 'pass', last: null };
+  vbDeal(); S.mode = 'vibe'; go('game');
+};
+function zones(t) {
+  let h = '';
+  for (let i = L.VIBE_BANDS.length - 1; i >= 0; i--) {
+    const b = L.VIBE_BANDS[i], a = Math.max(0, t - b.r - 0.5), z = Math.min(100, t + b.r + 0.5);
+    h += `<div class="zone z${b.pts}" style="left:${a}%;width:${z - a}%"></div>`;
+  }
+  const marks = [[t, 4], [t - 5.5, 3], [t + 5.5, 3], [t - 9.5, 2], [t + 9.5, 2], [t - 13.5, 1], [t + 13.5, 1]];
+  return h + marks.filter(m => m[0] >= 2 && m[0] <= 98).map(m => `<span class="zn" style="left:${m[0]}%">${m[1]}</span>`).join('');
+}
+const needle = v => `<div class="needle" id="vb-needle" style="left:${v}%"><span class="knob"></span></div>`;
+function vbRound() {
+  const g = S.g;
+  return g.teams ? `Round ${Math.floor(g.turn / 2) + 1} of ${g.turns / 2} · ${g.names[g.turn % 2]}` : `Round ${g.turn + 1} of ${g.turns}`;
+}
+function vbBoard() {
+  const g = S.g;
+  if (!g.teams) return `<p class="score-line">Score: ${g.scores[0]} of ${g.turns * 4} possible</p>`;
+  return `<div class="teamsb">${[0, 1].map(t => `<div class="tb ${g.phase !== 'end' && g.turn % 2 === t ? 'on' : ''}"><span>${esc(g.names[t])}</span><b>${g.scores[t]}</b></div>`).join('')}</div>`;
+}
+GAME.vibe = () => {
+  const g = S.g, head = gtop('Vibe Check'), l = g.card[0], r = g.card[1];
+  const ends = `<div class="ends"><span class="end">${esc(l)}</span><span class="end r">${esc(r)}</span></div>`;
+  if (g.phase === 'pass') return head + `<div class="stage"><p class="kick">${esc(vbRound())}</p><h2 class="huge">${g.teams ? esc(g.names[g.turn % 2]) + ', pick a clue giver' : 'Pick a clue giver'}</h2><p class="lead">Hand them the phone. Everyone else, eyes off the screen.</p><button class="btn big go" data-a="vbClue">I'm the clue giver</button>${vbBoard()}</div>`;
+  if (g.phase === 'clue') return head + `<div class="stage"><p class="kick">Only the clue giver looks · ${esc(vbRound())}</p><div class="scale">${zones(g.target)}<div class="ticks"></div></div>${ends}
+    <div class="row c"><button class="btn ghost sm" data-a="vbNew">Different card</button></div>
+    <section class="panel"><label for="vb-clue" style="margin-top:0">Your clue</label><input type="text" id="vb-clue" data-bind="clue" maxlength="60" value="${esc(g.clue)}" placeholder="Type it, or just say it out loud" autocomplete="off" enterkeyhint="done"><p class="note">One clue that lands on the 4, somewhere between “${esc(l)}” and “${esc(r)}”.</p></section>
+    <button class="btn big go" data-a="vbHide">Hide the target</button></div>`;
+  if (g.phase === 'guess') return head + `<div class="stage"><p class="kick">${esc(vbRound())} · Everyone guesses</p><h2 class="huge">${g.clue ? '“' + esc(g.clue) + '”' : 'What was the clue?'}</h2>
+    <div class="scale live" id="vb-scale" role="slider" tabindex="0" aria-label="Your guess" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${g.guess}"><div class="ticks"></div>${needle(g.guess)}</div>${ends}
+    <p class="lead">Drag the marker to where you think the target is.</p><button class="btn big go" data-a="vbLock">Lock it in</button></div>`;
+  if (g.phase === 'reveal') {
+    const s = g.last;
+    return head + `<div class="stage"><p class="kick">${esc(vbRound())}${g.clue ? ' · “' + esc(g.clue) + '”' : ''}</p><div class="scale">${zones(g.target)}<div class="ticks"></div>${needle(g.guess)}</div>${ends}
+      <div class="bigcard pop result"><p class="word">+${s.pts}</p><p class="lbl" style="font-size:20px;color:var(--ink)">${esc(s.label)}</p></div>${vbBoard()}
+      <button class="btn big go" data-a="vbNext">${g.turn + 1 >= g.turns ? 'See the final score' : 'Next round'}</button></div>`;
+  }
+  let title, sub;
+  if (g.teams) { const a = g.scores[0], b = g.scores[1]; title = a === b ? "It's a tie!" : esc(g.names[a > b ? 0 : 1]) + ' takes it!'; sub = `${a} to ${b}`; }
+  else { title = plural(g.scores[0], 'point'); sub = L.vibeRating(g.scores[0], g.turns); }
+  return head + `<div class="stage"><div class="bigcard pop"><p class="lbl">Final score</p><p class="word">${title}</p><p class="cat">${esc(sub)}</p></div>${vbBoard()}<button class="btn big go" data-a="vibeStart">Play again</button><button class="btn ghost" data-a="setup" data-v="vibe">Change settings</button></div>`;
+};
+function bindScale() {
+  const s = document.getElementById('vb-scale');
+  if (!s) return;
+  const show = v => { S.g.guess = v; const n = document.getElementById('vb-needle'); if (n) n.style.left = v + '%'; s.setAttribute('aria-valuenow', v); };
+  const set = x => { const r = s.getBoundingClientRect(); show(Math.round(L.clamp((x - r.left) / r.width, 0, 1) * 100)); };
+  s.addEventListener('pointerdown', e => { e.preventDefault(); try { s.setPointerCapture(e.pointerId); } catch (err) { /* older browser */ } set(e.clientX); });
+  s.addEventListener('pointermove', e => { if (s.hasPointerCapture && s.hasPointerCapture(e.pointerId)) set(e.clientX); });
+  s.addEventListener('keydown', e => {
+    const d = { ArrowLeft: -1, ArrowDown: -1, ArrowRight: 1, ArrowUp: 1 }[e.key];
+    if (!d) return;
+    e.preventDefault(); show(L.clamp(S.g.guess + d * (e.shiftKey ? 10 : 1), 0, 100));
+  });
+}
+A.vbClue = () => { S.g.phase = 'clue'; render(); };
+A.vbNew = () => { vbDeal(); S.g.clue = ''; render(); };
+A.vbHide = () => { const g = S.g, inp = document.getElementById('vb-clue'); if (inp) g.clue = inp.value.trim(); g.guess = 50; g.phase = 'guess'; render(); };
+A.vbLock = () => {
+  const g = S.g, s = L.vibeScore(g.target, g.guess);
+  g.last = s; g.scores[g.teams ? g.turn % 2 : 0] += s.pts; g.phase = 'reveal'; render();
+  if (s.pts === 4) { SFX.win(); confetti(); haptic(300); } else if (s.pts > 0) SFX.ok(); else SFX.pass();
+};
+A.vbNext = () => {
+  const g = S.g; g.turn++;
+  if (g.turn >= g.turns) { g.phase = 'end'; render(); SFX.win(); confetti(); }
+  else { vbDeal(); g.clue = ''; g.phase = 'pass'; render(); }
+};
+
+/* ---------- Bid Draft ---------- */
+const slotsLeft = p => S.g.slots - p.team.length;
+const maxOf = p => L.maxBid(p.money, slotsLeft(p));
+A.bidStart = () => {
+  const cfg = S.cfg.bid, n = S.players.length, cat = pickCat('bid', 'd');
+  if (n < 2 || n > 8 || n * cfg.slots > cat.items.length) return;
+  stopTimers();
+  S.g = { mode: 'bid', cat: cat.id, budget: cfg.budget, slots: cfg.slots, ps: S.players.map(name => ({ name, money: cfg.budget, team: [] })), queue: draw([cat.id]).map(x => x.w), qi: 0, sel: null, price: 1, hist: [], phase: 'draft', votes: [], voter: 0, out: false };
+  S.peekOpen = false; T.lot = -1;
+  S.mode = 'bid'; go('game');
+};
+function bidAdvance() {
+  const g = S.g;
+  g.sel = null; g.price = 1;
+  if (g.qi >= g.queue.length || g.ps.every(p => slotsLeft(p) <= 0)) {
+    g.out = g.ps.some(p => slotsLeft(p) > 0); g.phase = 'teams';
+    render(); window.scrollTo(0, 0); SFX.win(); confetti(60);
+  } else render();
+}
+function bidPriceShow() {
+  const g = S.g, o = document.getElementById('bid-price'), b = document.getElementById('bid-sold');
+  if (o) o.textContent = '$' + g.price;
+  if (b && g.sel != null) b.textContent = `Sold to ${g.ps[g.sel].name} for $${g.price}`;
+}
+A.bidSel = v => { const g = S.g, p = g.ps[+v]; if (!p || slotsLeft(p) <= 0) return; g.sel = +v; g.price = L.clamp(g.price, 1, maxOf(p)); render(); SFX.tap(); };
+A.bidAdj = v => { const g = S.g; if (g.sel == null) return; g.price = L.clamp(g.price + Number(v), 1, maxOf(g.ps[g.sel])); bidPriceShow(); };
+A.bidMax = () => { const g = S.g; if (g.sel == null) return; g.price = maxOf(g.ps[g.sel]); bidPriceShow(); };
+A.bidSold = () => {
+  const g = S.g; if (g.sel == null) return;
+  const p = g.ps[g.sel], item = g.queue[g.qi];
+  p.team.push({ item, price: g.price }); p.money -= g.price;
+  g.hist.push({ t: 'sold', p: g.sel, price: g.price, qi: g.qi });
+  markUsed([{ w: item, c: g.cat }]); g.qi++;
+  SFX.sold(); haptic(60); bidAdvance();
+};
+A.bidSkip = () => { const g = S.g; g.hist.push({ t: 'skip', qi: g.qi }); g.qi++; SFX.pass(); bidAdvance(); };
+A.bidUndo = () => {
+  const g = S.g, h = g.hist.pop(); if (!h) return;
+  if (h.t === 'sold') { const p = g.ps[h.p]; p.team.pop(); p.money += h.price; }
+  g.qi = h.qi; g.sel = null; g.price = 1; g.phase = 'draft'; g.votes = []; g.voter = 0; T.lot = -1;
+  render(); toast('Undone');
+};
+function teamCard(p, o) {
+  o = o || {};
+  const items = p.team.length ? p.team.map(t => `<li><span>${esc(t.item)}</span><em>$${t.price}</em></li>`).join('') : '<li class="empty">No picks yet</li>';
+  const act = o.act ? ` role="button" tabindex="0" data-a="${o.act}" data-v="${o.i}" style="cursor:pointer"` : '';
+  return `<div class="team ${o.win ? 'win' : ''}"${act}><div class="th"><b>${esc(p.name)}</b><span>$${p.money} left</span></div><ol>${items}</ol>${o.votes != null ? `<p class="votes">${plural(o.votes, 'vote')}</p>` : ''}</div>`;
+}
+GAME.bid = () => {
+  const g = S.g, cat = catById(g.cat) || { name: '', draft: '', emoji: '' }, head = gtop('Bid Draft');
+  if (g.phase === 'draft') {
+    const item = g.queue[g.qi], sel = g.sel != null ? g.ps[g.sel] : null;
+    const filled = g.ps.reduce((s, p) => s + p.team.length, 0), total = g.ps.length * g.slots;
+    const anim = T.lot !== g.qi ? ' pop' : ''; T.lot = g.qi;
+    const bidders = g.ps.map((p, i) => {
+      const full = slotsLeft(p) <= 0;
+      return `<button class="bidder ${g.sel === i ? 'on' : ''}" data-a="bidSel" data-v="${i}" ${full ? 'disabled' : ''} aria-pressed="${g.sel === i}"><span class="bn">${esc(p.name)}</span><span class="bm">$${p.money}</span><span class="bs">${full ? 'Team full' : `${p.team.length}/${g.slots} · max bid $${maxOf(p)}`}</span></button>`;
+    }).join('');
+    const price = sel ? `<div class="pricebox"><div class="price"><button class="btn sm" data-a="bidAdj" data-v="-1" aria-label="Lower the price">−</button><output id="bid-price">$${g.price}</output><button class="btn sm" data-a="bidAdj" data-v="1" aria-label="Raise the price">+</button></div>
+      <div class="chips"><button class="chip" data-a="bidAdj" data-v="-5">−5</button><button class="chip" data-a="bidAdj" data-v="5">+5</button><button class="chip" data-a="bidAdj" data-v="10">+10</button><button class="chip" data-a="bidAdj" data-v="25">+25</button><button class="chip" data-a="bidMax">Max</button></div></div>` : '';
+    return head + `<p class="goal">${esc(cat.draft)}</p>
+      <div class="bigcard lot${anim}"><p class="lbl">Up for auction · ${filled} of ${total} spots filled</p><p class="word">${esc(item)}</p></div>
+      <div class="row c" style="margin-top:14px"><button class="btn ghost sm" data-a="bidSkip">Nobody wants it</button><button class="btn ghost sm" data-a="bidUndo" ${g.hist.length ? '' : 'disabled'}>Undo last</button></div>
+      <h3 class="h3">Who won it?</h3><div class="bidders">${bidders}</div>
+      <details class="peek" id="peek" ${S.peekOpen ? 'open' : ''}><summary>Teams so far</summary><div class="teams">${g.ps.map(p => teamCard(p)).join('')}</div></details>
+      <div class="cta">${price}<button class="btn big go" id="bid-sold" data-a="bidSold" ${sel ? '' : 'disabled'}>${sel ? `Sold to ${esc(sel.name)} for $${g.price}` : 'Tap whoever won the bid'}</button></div>`;
+  }
+  if (g.phase === 'teams') {
+    return head + `<div class="stage" style="justify-content:flex-start"><h2 class="huge">The teams are set</h2><p class="goal">${esc(cat.draft)}</p>${g.out ? '<p class="lead">The deck ran out before every team filled up.</p>' : ''}
+      <div class="teams">${g.ps.map(p => teamCard(p)).join('')}</div>
+      <div class="acts"><button class="btn big go" data-a="bidVote">${g.ps.length === 2 ? 'Get a judge to pick the winner' : 'Vote for the best team'}</button><div class="row c"><button class="btn ghost sm" data-a="bidUndo">Undo last pick</button><button class="btn ghost sm" data-a="bidStart">New draft</button></div></div></div>`;
+  }
+  if (g.phase === 'vpass') {
+    const nm = g.ps[g.voter].name;
+    return head + `<div class="stage"><p class="kick">Secret vote ${g.voter + 1} of ${g.ps.length}</p><h2 class="huge">Pass to ${esc(nm)}</h2><p class="lead">Vote for the best team. Not your own.</p><button class="btn big go" data-a="bidVoteGo">I'm ${esc(nm)}. Let me vote</button></div>`;
+  }
+  if (g.phase === 'vote') {
+    const me = g.voter;
+    return head + `<div class="stage" style="justify-content:flex-start"><h2 class="huge">${esc(g.ps[me].name)}, tap the best team</h2><p class="goal">${esc(cat.draft)}</p><div class="teams">${g.ps.map((p, i) => i === me ? '' : teamCard(p, { act: 'bidCast', i })).join('')}</div></div>`;
+  }
+  if (g.phase === 'judge') {
+    return head + `<div class="stage" style="justify-content:flex-start"><h2 class="huge">Judge, tap the winning team</h2><p class="goal">${esc(cat.draft)}</p><div class="teams">${g.ps.map((p, i) => teamCard(p, { act: 'bidJudge', i })).join('')}</div></div>`;
+  }
+  const tl = L.tally(g.votes, g.ps.length), order = g.ps.map((p, i) => i).sort((a, b) => tl.t[b] - tl.t[a]);
+  const winners = tl.winners.map(i => g.ps[i].name);
+  return head + `<div class="stage" style="justify-content:flex-start"><div class="bigcard pop"><p class="lbl">${winners.length > 1 ? 'Tied for best team' : 'Best team'}</p><p class="word">${esc(winners.join(' & '))}</p></div>
+    <div class="teams">${order.map(i => teamCard(g.ps[i], { win: tl.winners.indexOf(i) >= 0, votes: g.ps.length === 2 ? null : tl.t[i] })).join('')}</div>
+    <div class="acts"><button class="btn big go" data-a="bidStart">Draft again</button><button class="btn ghost" data-a="setup" data-v="bid">Change category</button></div></div>`;
+};
+A.bidVote = () => { const g = S.g; g.votes = []; g.voter = 0; g.phase = g.ps.length === 2 ? 'judge' : 'vpass'; render(); window.scrollTo(0, 0); };
+A.bidVoteGo = () => { S.g.phase = 'vote'; render(); window.scrollTo(0, 0); };
+A.bidCast = v => {
+  const g = S.g; g.votes.push(+v); g.voter++; SFX.tap();
+  if (g.voter >= g.ps.length) { g.phase = 'result'; render(); SFX.win(); confetti(); }
+  else { g.phase = 'vpass'; render(); }
+  window.scrollTo(0, 0);
+};
+A.bidJudge = v => { const g = S.g; g.votes = [+v]; g.phase = 'result'; render(); window.scrollTo(0, 0); SFX.win(); confetti(); };
+
+/* ---------- Blind Rank ---------- */
+A.rankStart = () => {
+  const cfg = S.cfg.rank, cat = pickCat('rank', 'r');
+  if (!cfg.solo && S.players.length < 2) return;
+  const size = Math.min(cfg.size, cat.items.length), picks = draw([cat.id], size);
+  markUsed(picks); stopTimers();
+  S.g = { mode: 'rank', cat: cat.id, items: picks.map(x => x.w), solo: !!cfg.solo, names: cfg.solo ? ['You'] : S.players.slice(), pi: 0, slots: new Array(size).fill(-1), k: 0, last: null, res: [], phase: cfg.solo ? 'rank' : 'pass' };
+  T.card = -1; S.mode = 'rank'; go('game');
+};
+const finalList = slots => slots.map((it, s) => `<li><div class="slot"><span class="sn">${s + 1}</span><span class="st">${esc(S.g.items[it])}</span></div></li>`).join('');
+GAME.rank = () => {
+  const g = S.g, cat = catById(g.cat) || { name: '', emoji: '', rank: '' }, head = gtop('Blind Rank'), N = g.items.length;
+  const goal = `<p class="goal">${esc(cat.emoji)} ${esc(cat.name)} · ${esc(cat.rank)}</p>`;
+  if (g.phase === 'pass') {
+    const nm = g.names[g.pi];
+    return head + `<div class="stage"><p class="kick">Ranker ${g.pi + 1} of ${g.names.length}</p><h2 class="huge">Pass to ${esc(nm)}</h2><p class="lead">Same ${N} cards, same order, ranked in secret. No peeking at anyone else's list.</p><button class="btn big go" data-a="rankGo">I'm ${esc(nm)}. Start</button></div>`;
+  }
+  if (g.phase === 'rank') {
+    const anim = T.card !== g.k ? ' pop' : ''; T.card = g.k;
+    return head + goal + `<div class="now"><div class="bigcard${anim}"><p class="lbl">${g.solo ? '' : esc(g.names[g.pi]) + ' · '}Card ${g.k + 1} of ${N}</p><p class="word">${esc(g.items[g.k])}</p></div><div class="next" aria-hidden="true">${'<i></i>'.repeat(N - g.k - 1)}</div></div>
+      <ol class="slots">${g.slots.map((it, s) => it < 0
+        ? `<li><button class="slot" data-a="rankPlace" data-v="${s}"><span class="sn">${s + 1}</span><span class="st">Put it here</span></button></li>`
+        : `<li><div class="slot${s === g.last ? ' just' : ''}"><span class="sn">${s + 1}</span><span class="st">${esc(g.items[it])}</span></div></li>`).join('')}</ol>
+      <div class="row c" style="margin-top:14px"><button class="btn ghost sm" data-a="rankUndo" ${g.last == null ? 'disabled' : ''}>Undo last placement</button></div>`;
+  }
+  if (g.phase === 'done') {
+    if (g.solo) return head + `<div class="stage" style="justify-content:flex-start"><h2 class="huge">Final ranking</h2>${goal}<ol class="slots">${finalList(g.slots)}</ol>
+      <div class="acts"><button class="btn big go" data-a="rankStart">Rank a new set</button><div class="row c"><button class="btn ghost sm" data-a="rankCopy">Copy ranking</button><button class="btn ghost sm" data-a="rankUndo">Undo last</button><button class="btn ghost sm" data-a="setup" data-v="rank">Change category</button></div></div></div>`;
+    const more = g.pi + 1 < g.names.length;
+    return head + `<div class="stage"><div class="bigcard pop"><p class="lbl">Locked in</p><p class="word">Nice, ${esc(g.names[g.pi])}</p></div><p class="lead">${more ? 'Your list is hidden. Hand the phone over.' : 'Everyone has ranked. Time to compare.'}</p>
+      <button class="btn big go" data-a="${more ? 'rankNext' : 'rankCompare'}">${more ? 'Pass to ' + esc(g.names[g.pi + 1]) : 'Compare rankings'}</button><button class="btn ghost" data-a="rankUndo">Wait, undo my last placement</button></div>`;
+  }
+  const st = L.rankStats(g.res), P = g.names.length;
+  const COLS = ['#ff5a47', '#ff74b8', '#ffc93a', '#45d4ff', '#bdf23f', '#c9a7ff', '#ffa45c', '#7ef0c9'];
+  const col = i => COLS[i % COLS.length];
+  const awards = [];
+  if (P >= 3) { awards.push(['Most in sync with the group', g.names[st.sync]]); awards.push(['Hottest takes', g.names[st.hot]]); }
+  if (st.pair) awards.push(P === 2 ? ['Your taste match', st.pair.match + '%'] : ['Taste twins', `${g.names[st.pair.a]} & ${g.names[st.pair.b]} · ${st.pair.match}% match`]);
+  if (st.unanimous.length) awards.push(['Everyone agreed on', st.unanimous.map(i => `${g.items[i]} at #${g.res[0][i]}`).join(', ')]);
+  return head + `<div class="stage" style="justify-content:flex-start"><h2 class="huge">The verdict</h2>${goal}
+    <div class="awards">${awards.map(a => `<div class="award">${esc(a[0])}<b>${esc(a[1])}</b></div>`).join('')}</div>
+    <section class="panel"><h3>Group ranking</h3><div class="legend">${g.names.map((nm, i) => `<span class="lg"><span class="dot" style="background:${col(i)}"></span>${esc(nm)}</span>`).join('')}</div>
+    <ol class="cmp">${st.order.map((i, pos) => `<li><span class="sn">${pos + 1}</span><div><span class="ci">${esc(g.items[i])}</span><div class="cps">${g.res.map((r, p) => `<span class="dot" style="background:${col(p)}" title="${esc(g.names[p])}">${r[i]}</span>`).join('')}</div></div></li>`).join('')}</ol></section>
+    <div class="acts"><button class="btn big go" data-a="rankStart">Rank a new set</button><button class="btn ghost" data-a="setup" data-v="rank">Change category</button></div></div>`;
+};
+A.rankGo = () => { S.g.phase = 'rank'; T.card = -1; render(); window.scrollTo(0, 0); };
+A.rankPlace = v => {
+  const g = S.g, s = +v;
+  if (g.phase !== 'rank' || g.slots[s] !== -1) return;
+  g.slots[s] = g.k; g.last = s; g.k++; SFX.tap(); haptic(25);
+  if (g.k >= g.items.length) {
+    g.res.push(L.rankOf(g.slots)); g.phase = 'done';
+    render(); window.scrollTo(0, 0);
+    if (g.solo) { SFX.win(); confetti(50); }
+    return;
+  }
+  render();
+};
+A.rankUndo = () => {
+  const g = S.g; if (g.last == null) return;
+  if (g.phase === 'done') { g.res.pop(); g.phase = 'rank'; }
+  g.slots[g.last] = -1; g.k--; g.last = null; T.card = -1; render();
+};
+A.rankNext = () => { const g = S.g; g.pi++; g.slots = g.slots.map(() => -1); g.k = 0; g.last = null; g.phase = 'pass'; render(); window.scrollTo(0, 0); };
+A.rankCompare = () => { S.g.phase = 'compare'; render(); window.scrollTo(0, 0); SFX.reveal(); confetti(60); };
+A.rankCopy = () => {
+  const g = S.g, cat = catById(g.cat);
+  copyText(`Blind Rank: ${cat ? cat.name + ' (' + cat.rank + ')' : ''}\n` + g.slots.map((it, s) => `${s + 1}. ${g.items[it]}`).join('\n'), 'Ranking copied');
+};
+
+/* ---------- Forehead Frenzy ---------- */
+A.headStart = () => {
+  const cfg = S.cfg.head, pool = catsFor('h');
+  let ids = cfg.cats.filter(id => pool.some(c => c.id === id));
+  if (!ids.length) ids = pool.map(c => c.id);
+  stopTimers();
+  S.g = { mode: 'head', cats: ids, time: cfg.time, names: S.players.slice(), pi: 0, rounds: 0, scores: {}, deck: [], di: 0, word: null, res: [], phase: 'ready', tilt: false, lock: true, endAt: 0, cur: null, lastName: null };
+  S.mode = 'head'; go('game');
+};
+function turnHint() {
+  if (window.innerWidth > window.innerHeight) return '';
+  const r = S.cfg.head.rot > 0;
+  return `<div class="turn"><svg viewBox="0 0 72 48" aria-hidden="true"><rect x="6" y="8" width="60" height="34" rx="8" fill="#fff" stroke="#14143c" stroke-width="3"/><rect x="${r ? 11 : 55}" y="18" width="6" height="14" rx="3" fill="#14143c"/><path d="M36 33V16m-6 6l6-6 6 6" fill="none" stroke="#14143c" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Turn it sideways with the top of the phone pointing ${r ? 'left' : 'right'}.</span><button class="btn sm" data-a="hdFlip">Flip</button></div>`;
+}
+function headStage() {
+  const g = S.g, ok = g.res.filter(r => r.ok).length;
+  return `<div class="hd-wrap" id="hd-wrap"><div class="hd-time"><i id="hd-bar"></i></div><div class="hd-score" id="hd-score">${ok}</div><div class="hd-sec" id="hd-sec">${g.time}</div>
+    <div class="hd-word" id="hd-word"><span id="hd-w">${g.phase === 'play' && g.word ? esc(g.word.w) : ''}</span></div>
+    <p class="hd-hint t">Tap up here to pass</p><p class="hd-hint b">Tap down here when they get it</p>
+    <div class="hd-zone t" data-z="pass"></div><div class="hd-zone b" data-z="ok"></div>
+    <div class="hd-flash" id="hd-flash"></div><button class="hd-quit" data-a="quit" aria-label="Stop the round">×</button></div>`;
+}
+GAME.head = () => {
+  const g = S.g;
+  if (g.phase === 'count' || g.phase === 'play' || g.phase === 'end') return headStage();
+  if (g.phase === 'ready') {
+    const nm = g.names.length ? g.names[g.pi % g.names.length] : null;
+    return gtop('Forehead Frenzy') + `<div class="stage"><p class="kick">${nm ? 'Up next' : 'Round ' + (g.rounds + 1)}</p><h2 class="huge">${nm ? esc(nm) + ' is guessing' : "Who's guessing?"}</h2>
+      <section class="panel how"><p><b>Hold the phone sideways on your forehead,</b> screen facing out.</p><p>Friends describe it, act it out or hum it. No saying the word!</p><p>${T.tiltSeen ? '<b>Tilt the phone down</b> when you get it, <b>tilt it up</b> to pass. Tapping works too.' : '<b>Tap the bottom half</b> when you get it. <b>Tap the top half</b> to pass.'}</p></section>
+      ${turnHint()}<button class="btn big go" data-a="hdGo">Start · ${g.time} seconds</button></div>`;
+  }
+  const ok = g.res.filter(r => r.ok).length, nextNm = g.names.length ? g.names[g.pi % g.names.length] : null;
+  const keys = Object.keys(g.scores).sort((a, b) => g.scores[b] - g.scores[a]);
+  const board = keys.length > 1 ? panel('Scoreboard', '', `<ol class="board">${keys.map(k => `<li><span>${esc(k)}</span><b>${g.scores[k]}</b></li>`).join('')}</ol>`) : '';
+  return gtop('Forehead Frenzy') + `<div class="stage" style="justify-content:flex-start"><p class="kick">${g.lastName ? esc(g.lastName) + "'s round" : 'Round over'}</p><h2 class="huge">${plural(ok, 'point')}</h2>
+    <ul class="res">${g.res.map(r => `<li class="${r.ok ? 'ok' : 'no'}"><span aria-hidden="true">${r.ok ? '✓' : '✗'}</span>${esc(r.w)}</li>`).join('') || '<li class="no">No cards this round</li>'}</ul>
+    ${board}<div class="acts"><button class="btn big go" data-a="hdNext">${nextNm ? 'Next up: ' + esc(nextNm) : 'Next round'}</button><button class="btn ghost" data-a="setup" data-v="head">Change categories</button></div></div>`;
+};
+function layoutStage() {
+  const w = document.getElementById('hd-wrap');
+  if (!w) return;
+  const W = window.innerWidth, H = window.innerHeight;
+  if (H > W) {
+    w.style.width = H + 'px'; w.style.height = W + 'px';
+    w.style.transform = S.cfg.head.rot > 0 ? 'rotate(90deg) translateY(-100%)' : 'rotate(-90deg) translateX(-100%)';
+  } else { w.style.width = W + 'px'; w.style.height = H + 'px'; w.style.transform = 'none'; }
+  fitWord();
+}
+function fitWord() {
+  const box = document.getElementById('hd-word'), sp = document.getElementById('hd-w');
+  if (!box || !sp) return;
+  let size = Math.floor(Math.min(box.clientHeight * 0.8, box.clientWidth * 0.32, 180));
+  for (let i = 0; i < 40; i++) {
+    sp.style.fontSize = size + 'px';
+    if ((sp.scrollWidth <= sp.clientWidth + 1 && sp.offsetHeight <= box.clientHeight + 1) || size <= 22) break;
+    size = Math.floor(size * 0.92);
+  }
+}
+function bindStage() {
+  const w = document.getElementById('hd-wrap');
+  if (!w) return;
+  w.addEventListener('pointerdown', e => {
+    const z = e.target.closest('.hd-zone');
+    if (!z) return;
+    e.preventDefault(); audioUnlock();
+    headAnswer(z.dataset.z === 'ok');
+  });
+  layoutStage();
+}
+function headSay(text) { const sp = document.getElementById('hd-w'); if (sp) { sp.textContent = text; fitWord(); } }
+function headFlash(cls, text) { const f = document.getElementById('hd-flash'); if (f) { f.className = 'hd-flash' + (cls ? ' ' + cls : ''); f.textContent = text || ''; } }
+function tiltOn() {
+  if (T.tilt) return;
+  const listen = () => { if (T.tilt) return; T.tilt = true; window.addEventListener('deviceorientation', onTilt); };
+  try {
+    const D = window.DeviceOrientationEvent;
+    if (D && typeof D.requestPermission === 'function') D.requestPermission().then(r => { if (r === 'granted') listen(); }).catch(() => {});
+    else if (D) listen();
+  } catch (e) { /* motion is not allowed here; taps still work */ }
+}
+function onTilt(e) {
+  const g = S.g;
+  if (!g || g.mode !== 'head' || e.beta == null || e.gamma == null) return;
+  g.tilt = true; T.tiltSeen = true;
+  // How much the screen faces up (+1) or down (-1); 0 is upright on a forehead, in either landscape direction.
+  const f = Math.cos(e.beta * Math.PI / 180) * Math.cos(e.gamma * Math.PI / 180);
+  if (Math.abs(f) < 0.35) { T.armed = true; return; }
+  if (g.phase !== 'play' || !T.armed) return;
+  if (f < -0.6) { T.armed = false; headAnswer(true); }
+  else if (f > 0.6) { T.armed = false; headAnswer(false); }
+}
+A.hdFlip = () => { S.cfg.head.rot = S.cfg.head.rot > 0 ? -1 : 1; saveCfg(); render(); };
+A.hdGo = () => {
+  const g = S.g;
+  if (g.phase !== 'ready') return;
+  tiltOn(); wake(true); T.armed = false;
+  g.deck = draw(g.cats); g.di = 0; g.res = []; g.word = null; g.lock = true;
+  g.cur = g.names.length ? g.names[g.pi % g.names.length] : null;
+  g.phase = 'count'; render();
+  let n = 3;
+  const step = () => {
+    if (S.g !== g || g.phase !== 'count') return;
+    if (n > 0) { headSay(String(n)); SFX.count(); n--; T.cd = setTimeout(step, 800); }
+    else { SFX.go(); headPlay(); }
+  };
+  step();
+};
+function headPlay() {
+  const g = S.g;
+  g.phase = 'play'; g.endAt = Date.now() + g.time * 1000; g.lastSec = g.time;
+  headNext();
+  clearInterval(T.hd); T.hd = setInterval(headTick, 100); headTick();
+}
+function headNext() {
+  const g = S.g;
+  if (g.di >= g.deck.length) { g.deck = draw(g.cats); g.di = 0; }
+  g.word = g.deck[g.di++]; g.lock = false;
+  headSay(g.word.w);
+}
+function headTick() {
+  const g = S.g;
+  if (!g || g.mode !== 'head' || g.phase !== 'play') { clearInterval(T.hd); return; }
+  const left = Math.max(0, (g.endAt - Date.now()) / 1000), s = Math.ceil(left);
+  const bar = document.getElementById('hd-bar'), sec = document.getElementById('hd-sec');
+  if (bar) bar.style.transform = `scaleX(${left / g.time})`;
+  if (sec) sec.textContent = s;
+  if (s !== g.lastSec) { g.lastSec = s; if (s <= 5 && s > 0) SFX.tick(); }
+  if (left <= 0) headEnd();
+}
+function headAnswer(ok) {
+  const g = S.g;
+  if (!g || g.mode !== 'head' || g.phase !== 'play' || g.lock || !g.word) return;
+  g.lock = true; g.res.push({ w: g.word.w, ok }); markUsed([g.word]);
+  const sc = document.getElementById('hd-score');
+  if (sc) sc.textContent = g.res.filter(r => r.ok).length;
+  headFlash(ok ? 'ok' : 'no', ok ? 'Got it!' : 'Pass');
+  if (ok) SFX.ok(); else SFX.pass();
+  haptic(ok ? 60 : 30);
+  clearTimeout(T.flash);
+  T.flash = setTimeout(() => { if (S.g === g && g.phase === 'play') { headFlash(''); headNext(); } }, 700);
+}
+function headEnd() {
+  const g = S.g;
+  clearInterval(T.hd); clearTimeout(T.flash);
+  g.phase = 'end'; g.lock = true; SFX.buzz(); haptic(500);
+  headFlash('end', 'Time!');
+  const ok = g.res.filter(r => r.ok).length, key = g.cur || 'Round ' + (g.rounds + 1);
+  g.scores[key] = (g.scores[key] || 0) + ok; g.rounds++; g.lastName = g.cur;
+  if (g.names.length) g.pi = (g.pi + 1) % g.names.length;
+  T.end = setTimeout(() => {
+    if (S.g !== g) return;
+    g.phase = 'results'; wake(false); render(); window.scrollTo(0, 0);
+    if (ok >= 5) confetti(50);
+  }, 1400);
+}
+A.hdNext = () => { S.g.phase = 'ready'; render(); window.scrollTo(0, 0); };
+
+/* ---------- general actions ---------- */
+A.go = v => { if (v === 'cats' || v === 'home') S.edit = null; go(v); };
+A.setup = v => { stopTimers(); S.g = null; S.mode = v; go('setup'); };
+A.rules = v => { S.modal = { t: 'rules', m: v }; renderModal(); };
+A.closeModal = () => { S.modal = null; renderModal(); };
+A.sound = () => { S.sound = !S.sound; store.set('sound', S.sound); if (S.sound) { audioUnlock(); SFX.ok(); } render(); };
+A.quit = () => { S.modal = { t: 'confirm', title: 'Quit this game?', text: 'You will go back to the setup screen.', yes: 'quitYes', yesLabel: 'Quit game' }; renderModal(); };
+A.quitYes = () => { stopTimers(); S.modal = null; S.g = null; S.screen = 'setup'; render(); window.scrollTo(0, 0); };
+A.opt = v => {
+  const i = v.indexOf(':'), path = v.slice(0, i), raw = v.slice(i + 1), parts = path.split('.');
+  S.cfg[parts[0]][parts[1]] = raw === 'true' ? true : raw === 'false' ? false : (raw !== '' && !isNaN(raw) ? Number(raw) : raw);
+  saveCfg(); render();
+};
+A.catPick = v => {
+  const i = v.indexOf(':'), mode = v.slice(0, i), id = v.slice(i + 1), cfg = S.cfg[mode];
+  if (Array.isArray(cfg.cats)) { const k = cfg.cats.indexOf(id); if (k >= 0) cfg.cats.splice(k, 1); else cfg.cats.push(id); }
+  else cfg.cat = id;
+  saveCfg(); render();
+};
+A.catMix = mode => { S.cfg[mode].cats = []; saveCfg(); render(); };
+A.catRandom = v => {
+  const parts = v.split(':'), mode = parts[0], cats = catsFor(parts[1]).filter(c => c.id !== S.cfg[mode].cat);
+  if (!cats.length) return;
+  const c = L.pick(cats); S.cfg[mode].cat = c.id; S.find['find-' + mode] = ''; saveCfg(); render(); toast(c.emoji + ' ' + c.name);
+};
+A.addPlayer = () => {
+  const inp = document.getElementById('pl-new');
+  if (!inp) return;
+  const base = inp.value.trim().replace(/\s+/g, ' ').slice(0, 16);
+  if (!base) return;
+  if (S.players.length >= 20) { toast('20 players max'); return; }
+  let name = base, k = 2;
+  while (S.players.some(p => p.toLowerCase() === name.toLowerCase())) name = base.slice(0, 13) + ' ' + k++;
+  S.players.push(name); savePlayers(); S.focus = 'pl-new'; render();
+};
+A.delPlayer = v => { S.players.splice(+v, 1); savePlayers(); render(); };
+A.shufflePlayers = () => { S.players = L.shuffle(S.players); savePlayers(); render(); toast('Order shuffled'); };
+A.clearPlayers = () => { S.modal = { t: 'confirm', title: 'Remove every player?', text: '', yes: 'clearYes', yesLabel: 'Remove all' }; renderModal(); };
+A.clearYes = () => { S.players = []; savePlayers(); S.modal = null; render(); };
+A.quickPlayers = v => { S.players = Array.from({ length: +v }, (_, i) => 'Player ' + (i + 1)); savePlayers(); render(); };
+A.catView = v => { S.modal = { t: 'cat', id: v }; renderModal(); };
+A.catNew = () => { S.edit = { id: null, name: '', emoji: '', text: '' }; go('catEdit'); };
+A.catEdit = v => { const c = S.custom.find(x => x.id === v); if (!c) return; S.edit = { id: c.id, name: c.name, emoji: c.emoji || '', text: c.items.join('\n') }; go('catEdit'); };
+A.catSave = () => {
+  const e = S.edit;
+  if (!e) return;
+  const name = e.name.trim().slice(0, 32), items = L.parseItems(e.text), emoji = e.emoji.trim().slice(0, 8) || '⭐';
+  if (!name) { toast('Give it a name first'); return; }
+  if (items.length < 2) { toast('Add at least 2 cards'); return; }
+  const c = e.id && S.custom.find(x => x.id === e.id);
+  if (c) Object.assign(c, { name, emoji, items });
+  else S.custom.unshift({ id: 'c' + Date.now().toString(36), name, emoji, items });
+  store.set('custom', S.custom); S.edit = null; go('cats'); toast('Saved. It shows up in every game now');
+};
+A.catDel = () => { S.modal = { t: 'confirm', title: 'Delete this category?', text: 'Its cards will be gone from this device.', yes: 'catDelYes', yesLabel: 'Delete' }; renderModal(); };
+A.catDelYes = () => { const e = S.edit; S.custom = S.custom.filter(c => !e || c.id !== e.id); store.set('custom', S.custom); S.modal = null; S.edit = null; go('cats'); toast('Deleted'); };
+A.backup = () => copyText(JSON.stringify({ app: 'free-for-all', v: 1, players: S.players, custom: S.custom }), 'Backup copied. Paste it somewhere safe');
+A.restore = () => { S.modal = { t: 'restore' }; renderModal(); };
+A.doRestore = () => {
+  const ta = document.getElementById('rs-text');
+  let d = null;
+  try { d = JSON.parse(ta ? ta.value : ''); } catch (e) { d = null; }
+  if (!d || d.app !== 'free-for-all') { toast("That doesn't look like a Free For All backup"); return; }
+  let added = 0;
+  (Array.isArray(d.custom) ? d.custom : []).forEach(c => {
+    if (!c || typeof c.name !== 'string' || !Array.isArray(c.items)) return;
+    const items = L.parseItems(c.items.map(String).join('\n'));
+    if (items.length < 2) return;
+    const id = typeof c.id === 'string' && /^c[a-z0-9]+$/.test(c.id) ? c.id : 'c' + (Date.now() + added).toString(36);
+    const rec = { id, name: c.name.trim().slice(0, 32) || 'My category', emoji: String(c.emoji || '⭐').slice(0, 8), items };
+    const ex = S.custom.find(x => x.id === id);
+    if (ex) Object.assign(ex, rec); else S.custom.push(rec);
+    added++;
+  });
+  (Array.isArray(d.players) ? d.players : []).forEach(p => {
+    const n = typeof p === 'string' ? p.trim().slice(0, 16) : '';
+    if (n && S.players.length < 20 && !S.players.some(x => x.toLowerCase() === n.toLowerCase())) S.players.push(n);
+  });
+  store.set('custom', S.custom); savePlayers(); S.modal = null; render();
+  toast(`Restored ${plural(added, 'category', 'categories')}`);
+};
+A.forget = () => { S.modal = { t: 'confirm', title: 'Reset seen cards?', text: 'Cards you already played can come up again right away.', yes: 'forgetYes', yesLabel: 'Reset' }; renderModal(); };
+A.forgetYes = () => { S.used = {}; store.set('used', S.used); S.modal = null; renderModal(); toast('Every card is fresh again'); };
+
+Object.assign(BIND, {
+  ceName: v => { if (S.edit) S.edit.name = v; },
+  ceEmoji: v => { if (S.edit) S.edit.emoji = v; },
+  ceText: v => { if (S.edit) { S.edit.text = v; const c = document.getElementById('ce-count'); if (c) c.textContent = ceCount(v); } },
+  clue: v => { if (S.g) S.g.clue = v; },
+  t1: v => { S.cfg.vibe.t1 = v.slice(0, 14); saveCfg(); },
+  t2: v => { S.cfg.vibe.t2 = v.slice(0, 14); saveCfg(); }
+});
+
+/* ---------- dialogs ---------- */
+const MODAL = {
+  rules: m => { const r = RULES[m.m]; return `<h2>${esc(r.title)}</h2><ol class="steps">${r.steps.map(s => `<li>${esc(s)}</li>`).join('')}</ol>${r.tip ? `<p class="note">${esc(r.tip)}</p>` : ''}<div class="row"><button class="btn big go" data-a="closeModal">Got it</button></div>`; },
+  confirm: m => `<h2>${esc(m.title)}</h2>${m.text ? `<p>${esc(m.text)}</p>` : ''}<div class="row"><button class="btn go" data-a="${m.yes}">${esc(m.yesLabel || 'Yes')}</button><button class="btn" data-a="closeModal">Cancel</button></div>`,
+  cat: m => { const c = catById(m.id); if (!c) return '<h2>Not found</h2>'; return `<h2>${esc(c.emoji)} ${esc(c.name)}</h2><p class="note" style="margin:0 0 12px">${plural(c.items.length, 'card')} · ${esc(modesText(c))}</p><ul class="preview">${c.items.map(w => `<li>${esc(w)}</li>`).join('')}</ul>`; },
+  copy: m => `<h2>Copy this</h2><p class="note" style="margin:0 0 10px">Your browser blocked copying. Select the text and copy it yourself.</p><textarea readonly id="copy-text" aria-label="Text to copy">${esc(m.text)}</textarea>`,
+  restore: () => `<h2>Restore a backup</h2><p class="note" style="margin:0">Paste a backup you copied earlier. Its categories and players get merged in.</p><label for="rs-text">Backup</label><textarea id="rs-text" placeholder="Paste here"></textarea><div class="row"><button class="btn go" data-a="doRestore">Restore</button></div>`
+};
+function renderModal() {
+  const m = S.modal;
+  if (!m || !MODAL[m.t]) { modalEl.innerHTML = ''; return; }
+  modalEl.innerHTML = `<div class="scrim" data-a="closeModal"></div><div class="sheet" role="dialog" aria-modal="true"><button class="x" data-a="closeModal" aria-label="Close">×</button>${MODAL[m.t](m)}</div>`;
+}
+
+/* ---------- events ---------- */
+document.addEventListener('click', e => {
+  const t = e.target.closest('[data-a]');
+  if (!t || t.disabled) return;
+  const f = A[t.dataset.a];
+  if (!f) return;
+  e.preventDefault(); audioUnlock(); f(t.dataset.v, t, e);
+});
+document.addEventListener('submit', e => { e.preventDefault(); audioUnlock(); const f = A[e.target.dataset.submit]; if (f) f(e.target); });
+document.addEventListener('input', e => {
+  const t = e.target;
+  if (t.dataset.bind && BIND[t.dataset.bind]) BIND[t.dataset.bind](t.value, t);
+  if (t.dataset.filter) { S.find[t.id] = t.value; applyFilter(t); }
+});
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && S.modal) { S.modal = null; renderModal(); return; }
+  const g = S.g;
+  if (g && g.mode === 'head' && g.phase === 'play' && S.screen === 'game' && !S.modal) {
+    if (e.key === 'ArrowDown' || e.key === 'Enter' || e.key === ' ') { e.preventDefault(); headAnswer(true); }
+    else if (e.key === 'ArrowUp' || e.key === 'Backspace') { e.preventDefault(); headAnswer(false); }
+    return;
+  }
+  const t = e.target;
+  if ((e.key === 'Enter' || e.key === ' ') && t && t.getAttribute && t.getAttribute('role') === 'button' && t.dataset.a) { e.preventDefault(); t.click(); }
+});
+document.addEventListener('toggle', e => { if (e.target && e.target.id === 'peek') S.peekOpen = e.target.open; }, true);
+window.addEventListener('resize', () => {
+  const g = S.g;
+  if (!g || g.mode !== 'head' || S.screen !== 'game') return;
+  if (g.phase === 'ready') { clearTimeout(T.rs); T.rs = setTimeout(render, 150); }
+  else if (g.phase !== 'results') layoutStage();
+});
+
+/* ---------- boot (keeps a game in progress across page updates) ---------- */
+function snapshot() {
+  const g = S.g ? JSON.parse(JSON.stringify(S.g)) : null;
+  if (g && g.mode === 'head' && ['count', 'play', 'end'].indexOf(g.phase) >= 0) g.phase = 'ready';
+  if (g && g.mode === 'imp') g.run = false;
+  return { v: 1, screen: S.screen, mode: S.mode, g, edit: S.edit, players: S.players, custom: S.custom, cfg: S.cfg, sound: S.sound };
+}
+function start(data) {
+  const d = data && data.v === 1 ? data : null;
+  if (d) {
+    if (!S.players.length && Array.isArray(d.players)) S.players = d.players.filter(p => typeof p === 'string');
+    if (!S.custom.length && Array.isArray(d.custom)) S.custom = d.custom.filter(c => c && typeof c.name === 'string' && Array.isArray(c.items));
+    if (d.cfg && !store.get('cfg', null)) for (const k in DEF) S.cfg[k] = Object.assign({}, DEF[k], d.cfg[k] || {});
+    if (V[d.screen]) { S.screen = d.screen; S.mode = d.mode; S.g = d.g || null; S.edit = d.edit || null; }
+    if (S.screen === 'game' && (!S.g || !GAME[S.g.mode])) S.screen = 'home';
+    if ((S.screen === 'setup' || S.screen === 'game') && !MODES[S.mode]) S.screen = 'home';
+    if (S.screen === 'catEdit' && !S.edit) S.screen = 'cats';
+  }
+  render();
+}
+const hot = window.claude && window.claude.hot;
+try { if (hot && hot.snapshot) hot.snapshot(snapshot); } catch (e) { /* no live updates here */ }
+if (hot && hot.ready) hot.ready(start); else start((hot && hot.data) || {});
+// Offline support when it runs as its own website (not inside another page).
+if (!framed && 'serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+  window.addEventListener('load', () => { navigator.serviceWorker.register('sw.js').catch(() => { /* offline mode unavailable */ }); });
+}
+}

@@ -1,0 +1,97 @@
+// Checks the category library and the pure rules. Run: node test/check.js
+const fs = require('fs'), path = require('path'), vm = require('vm'), assert = require('assert');
+const root = path.join(__dirname, '..');
+const sandbox = { window: {} };
+vm.runInNewContext(fs.readFileSync(path.join(root, 'content.js'), 'utf8'), sandbox);
+const C = sandbox.window.FFA_CONTENT;
+const L = require(path.join(root, 'logic.js'));
+
+let problems = 0;
+const bad = msg => { problems++; console.log('  x ' + msg); };
+
+// ---- content ----
+const MIN = { i: 15, h: 40, r: 15, d: 30 };
+const ids = new Set();
+let total = 0;
+const perMode = { i: 0, h: 0, r: 0, d: 0 };
+for (const c of C.cats) {
+  if (!c.id || !c.name || !c.emoji || !c.m || typeof c.items !== 'string') bad(`${c.id}: missing field`);
+  if (ids.has(c.id)) bad(`duplicate id ${c.id}`);
+  ids.add(c.id);
+  const items = c.items.split('|').map(s => s.trim());
+  total += items.length;
+  if (items.some(s => !s)) bad(`${c.id}: empty item (stray |)`);
+  const seen = new Map();
+  for (const it of items) {
+    const k = it.toLowerCase();
+    if (seen.has(k)) bad(`${c.id}: duplicate "${it}"`);
+    seen.set(k, 1);
+    if (it.length > 48) bad(`${c.id}: long item "${it}"`);
+  }
+  for (const m of c.m) {
+    if (!(m in MIN)) bad(`${c.id}: unknown mode ${m}`);
+    else { perMode[m]++; if (items.length < MIN[m]) bad(`${c.id}: only ${items.length} items for mode ${m} (needs ${MIN[m]})`); }
+  }
+  if (c.m.includes('d') && !c.d) bad(`${c.id}: draft category without a draft goal`);
+  if (c.m.includes('r') && !c.r) bad(`${c.id}: rank category without a rank prompt`);
+}
+const pairKeys = new Set();
+for (const p of C.spectra) {
+  if (!Array.isArray(p) || p.length !== 2 || !p[0] || !p[1]) bad('bad spectrum ' + JSON.stringify(p));
+  const k = p.join('|').toLowerCase();
+  if (pairKeys.has(k)) bad('duplicate spectrum ' + k);
+  pairKeys.add(k);
+}
+
+// ---- rules ----
+const t = (name, fn) => { try { fn(); } catch (e) { bad(name + ': ' + e.message); } };
+t('vibeScore bands', () => {
+  assert.strictEqual(L.vibeScore(50, 50).pts, 4);
+  assert.strictEqual(L.vibeScore(50, 53).pts, 4);
+  assert.strictEqual(L.vibeScore(50, 54).pts, 3);
+  assert.strictEqual(L.vibeScore(50, 43).pts, 3);
+  assert.strictEqual(L.vibeScore(50, 61).pts, 2);
+  assert.strictEqual(L.vibeScore(50, 65).pts, 1);
+  assert.strictEqual(L.vibeScore(50, 66).pts, 0);
+  assert.strictEqual(L.vibeScore(3, 0).pts, 4);
+});
+t('vibeTarget range', () => {
+  assert.strictEqual(L.vibeTarget(() => 0), 3);
+  assert.strictEqual(L.vibeTarget(() => 0.9999), 97);
+});
+t('maxBid keeps $1 per empty spot', () => {
+  assert.strictEqual(L.maxBid(100, 5), 96);
+  assert.strictEqual(L.maxBid(10, 1), 10);
+  assert.strictEqual(L.maxBid(4, 4), 1);
+  assert.strictEqual(L.maxBid(50, 0), 0);
+});
+t('maxImposters', () => {
+  assert.deepStrictEqual([3, 4, 5, 6, 7, 9].map(L.maxImposters), [1, 1, 2, 2, 3, 3]);
+});
+t('tally', () => {
+  assert.deepStrictEqual(L.tally([1, 1, 0, 2], 3).winners, [1]);
+  assert.deepStrictEqual(L.tally([0, 1], 2).winners, [0, 1]);
+});
+t('rankOf', () => { assert.deepStrictEqual(L.rankOf([2, 0, 1]), [2, 3, 1]); });
+t('rankStats', () => {
+  const s = L.rankStats([[1, 2, 3, 4, 5], [1, 2, 3, 5, 4], [5, 4, 3, 2, 1]]);
+  assert.strictEqual(s.pair.a, 0); assert.strictEqual(s.pair.b, 1);
+  assert.strictEqual(s.pair.match, 83);           // distance 2 of a possible 12
+  assert.strictEqual(s.hot, 2);                    // the reversed list is the outlier
+  assert.deepStrictEqual(s.unanimous, [2]);        // everyone put item 3 in the middle
+  assert.strictEqual(L.maxRankDist(5), 12);
+});
+t('parseItems', () => {
+  assert.deepStrictEqual(L.parseItems('Alpha\n beta \n\nalpha\nGam|ma'), ['Alpha', 'beta', 'Gam/ma']);
+  assert.deepStrictEqual(L.parseItems('a, b ,c'), ['a', 'b', 'c']);
+});
+t('fmtTime', () => { assert.strictEqual(L.fmtTime(125), '2:05'); assert.strictEqual(L.fmtTime(-3), '0:00'); });
+t('shuffle keeps items', () => {
+  const a = [1, 2, 3, 4, 5, 6]; const b = L.shuffle(a);
+  assert.deepStrictEqual(b.slice().sort(), a); assert.deepStrictEqual(a, [1, 2, 3, 4, 5, 6]);
+});
+
+console.log(`${C.cats.length} categories, ${total} cards, ${C.spectra.length} Vibe Check scales`);
+console.log(`per game: Imposter ${perMode.i}, Forehead ${perMode.h}, Blind Rank ${perMode.r}, Bid Draft ${perMode.d}`);
+console.log(problems ? `${problems} problem(s)` : 'all checks passed');
+process.exit(problems ? 1 : 0);

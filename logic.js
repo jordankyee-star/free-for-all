@@ -1,0 +1,105 @@
+// Free For All: pure game rules, shared by the app and the Node tests.
+(function (root) {
+  'use strict';
+  var L = {};
+
+  L.shuffle = function (arr, rand) {
+    rand = rand || Math.random;
+    var a = arr.slice();
+    for (var i = a.length - 1; i > 0; i--) {
+      var j = Math.floor(rand() * (i + 1));
+      var t = a[i]; a[i] = a[j]; a[j] = t;
+    }
+    return a;
+  };
+  L.pick = function (arr, rand) { return arr[Math.floor((rand || Math.random)() * arr.length)]; };
+  L.sample = function (arr, n, rand) { return L.shuffle(arr, rand).slice(0, n); };
+  L.clamp = function (v, lo, hi) { return Math.max(lo, Math.min(hi, v)); };
+
+  // Imposter: at most 3, and always fewer imposters than half the table.
+  L.maxImposters = function (n) { return Math.max(1, Math.min(3, Math.floor((n - 1) / 2))); };
+
+  // Vibe Check: a hidden target on a 0-100 scale, scored by distance.
+  L.VIBE_BANDS = [
+    { r: 3, pts: 4, label: 'Bullseye!' },
+    { r: 7, pts: 3, label: 'So close!' },
+    { r: 11, pts: 2, label: 'Pretty good' },
+    { r: 15, pts: 1, label: 'Just made it' }
+  ];
+  L.vibeScore = function (target, guess) {
+    var d = Math.abs(Math.round(target) - Math.round(guess));
+    for (var i = 0; i < L.VIBE_BANDS.length; i++) {
+      var b = L.VIBE_BANDS[i];
+      if (d <= b.r) return { pts: b.pts, label: b.label, d: d };
+    }
+    return { pts: 0, label: 'Missed it', d: d };
+  };
+  L.vibeTarget = function (rand) { return 3 + Math.floor((rand || Math.random)() * 95); }; // 3..97
+  L.vibeRating = function (pts, turns) {
+    var p = turns ? pts / (4 * turns) : 0;
+    if (p >= 0.75) return 'You share one brain cell, and it works';
+    if (p >= 0.55) return 'Scary good. Are you all related?';
+    if (p >= 0.4) return 'Solidly in sync';
+    if (p >= 0.25) return 'Some signals got crossed';
+    return 'Total strangers. Rematch?';
+  };
+
+  // Bid Draft: you must keep $1 for every empty spot after this one.
+  L.maxBid = function (money, slotsLeft) { return slotsLeft <= 0 ? 0 : Math.max(0, money - (slotsLeft - 1)); };
+
+  // Votes: winners are everyone tied on the most votes.
+  L.tally = function (votes, n) {
+    var t = []; for (var i = 0; i < n; i++) t.push(0);
+    votes.forEach(function (v) { if (v >= 0 && v < n) t[v]++; });
+    var top = Math.max.apply(null, t);
+    var winners = [];
+    t.forEach(function (v, i) { if (v === top && top > 0) winners.push(i); });
+    return { t: t, top: top, winners: winners };
+  };
+
+  // Blind Rank: slots[s] = index of the item placed in spot s. Returns rank (1..N) per item.
+  L.rankOf = function (slots) {
+    var r = new Array(slots.length);
+    slots.forEach(function (it, s) { r[it] = s + 1; });
+    return r;
+  };
+  L.maxRankDist = function (n) { var d = 0; for (var i = 1; i <= n; i++) d += Math.abs(2 * i - n - 1); return d; };
+  L.rankStats = function (res) {
+    var P = res.length, N = res[0].length, i;
+    var avg = [];
+    for (i = 0; i < N; i++) { var s = 0; res.forEach(function (r) { s += r[i]; }); avg.push(s / P); }
+    var dist = res.map(function (r) { return r.reduce(function (s, v, k) { return s + Math.abs(v - avg[k]); }, 0); });
+    var maxD = L.maxRankDist(N) || 1, pair = null;
+    for (var a = 0; a < P; a++) for (var b = a + 1; b < P; b++) {
+      var d = res[a].reduce(function (s, v, k) { return s + Math.abs(v - res[b][k]); }, 0);
+      if (!pair || d < pair.d) pair = { a: a, b: b, d: d, match: Math.round(100 * (1 - d / maxD)) };
+    }
+    var order = avg.map(function (v, k) { return k; }).sort(function (x, y) { return avg[x] - avg[y] || x - y; });
+    var unanimous = [];
+    for (i = 0; i < N; i++) if (res.every(function (r) { return r[i] === res[0][i]; })) unanimous.push(i);
+    var sync = 0, hot = 0;
+    dist.forEach(function (d, k) { if (d < dist[sync]) sync = k; if (d > dist[hot]) hot = k; });
+    return { avg: avg, dist: dist, pair: pair, order: order, unanimous: unanimous, sync: sync, hot: hot };
+  };
+
+  // Custom categories: one card per line (or comma separated on a single line), no duplicates.
+  L.parseItems = function (text) {
+    var parts = String(text || '').split(/\r?\n/);
+    if (parts.length === 1 && parts[0].indexOf(',') >= 0) parts = parts[0].split(',');
+    var seen = {}, out = [];
+    for (var i = 0; i < parts.length && out.length < 500; i++) {
+      var p = parts[i].trim().replace(/\s+/g, ' ').replace(/\|/g, '/').slice(0, 60);
+      var k = p.toLowerCase();
+      if (p && !seen[k]) { seen[k] = 1; out.push(p); }
+    }
+    return out;
+  };
+
+  L.fmtTime = function (sec) {
+    sec = Math.max(0, Math.ceil(sec));
+    return Math.floor(sec / 60) + ':' + String(sec % 60).padStart(2, '0');
+  };
+
+  if (typeof module !== 'undefined' && module.exports) module.exports = L;
+  else root.FFAL = L;
+})(typeof window !== 'undefined' ? window : globalThis);

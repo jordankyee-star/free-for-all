@@ -1,0 +1,17 @@
+{
+  "name": "Free For All",
+  "short_name": "Free For All",
+  "description": "Five pass-the-phone party games: Imposter, Vibe Check, Bid Draft, Blind Rank and Forehead Frenzy. Every category unlocked, no ads.",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#2338e0",
+  "theme_color": "#2338e0",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
