@@ -28,11 +28,11 @@ const MIN_ITEMS = { i: 2, h: 15, r: 5, d: 8 };
 const LETTER_NAME = { i: 'Imposter', h: 'Forehead Frenzy', r: 'Blind Rank', d: 'Bid Draft' };
 const RULES = {
   imp: { title: 'How to play Imposter', steps: [
-    'Pass the phone around. Everyone secretly sees the same secret word, except the imposter.',
-    'Going around the circle, each player says one word or short phrase linked to the secret word. Prove you know it without making it easy.',
-    'After two laps, argue it out. Then everyone points at their suspect on the count of three.',
-    'If the imposter gets caught, they get one guess at the secret word. Guess right and they still win.'
-  ], tip: 'Decoy word mode: the imposter gets a different word from the same category and has no idea they are the odd one out.' },
+    'Pass the phone around. Each person taps their card in secret. Everyone gets the same secret word, except the imposter.',
+    'In the order shown, each person says one word that hints at the secret word. Prove you know it without giving it away.',
+    'After two laps, count down and everyone points at their suspect. Tap whoever got the most votes.',
+    'Catch the imposter and the crew wins, unless the imposter then guesses the secret word. Pick the wrong person and the imposter wins.'
+  ], tip: 'Undercover: the imposter gets a similar word from the same category and has no idea they are the odd one out.' },
   vibe: { title: 'How to play Vibe Check', steps: [
     'Each round one clue giver secretly sees a scale between two opposites, like Cold to Hot, and where a hidden target sits on it.',
     'They give one clue that lands on that spot. Target near Hot? Maybe "hot sauce". Just past the middle? Maybe "bath water".',
@@ -239,7 +239,7 @@ function catPicker(mode, letter, multi) {
   return `<input type="search" class="find" id="find-${mode}" data-filter="1" placeholder="Search ${cats.length} categories" aria-label="Search categories" autocomplete="off"><div class="chips">${lead}${chips}</div>`;
 }
 function applyFilter(inp) {
-  const q = inp.value.trim().toLowerCase(), box = inp.nextElementSibling;
+  const q = inp.value.trim().toLowerCase(), box = document.getElementById(inp.dataset.filter) || inp.nextElementSibling;
   if (!box) return;
   box.querySelectorAll('[data-name]').forEach(ch => { ch.hidden = !!q && ch.dataset.name.indexOf(q) < 0; });
 }
@@ -315,17 +315,34 @@ V.setup = () => (SETUP[S.mode] || V.home)();
 V.game = () => (S.g && GAME[S.g.mode] ? GAME[S.g.mode]() : V.home());
 
 /* ---------- setup screens ---------- */
+function catSummary(mode, letter) {
+  const cats = catsFor(letter), sel = S.cfg[mode].cats.map(id => cats.find(c => c.id === id)).filter(Boolean);
+  const cards = (sel.length ? sel : cats).reduce((s, c) => s + c.items.length, 0).toLocaleString();
+  const main = sel.length ? sel.slice(0, 3).map(c => c.emoji + ' ' + c.name).join(', ') + (sel.length > 3 ? ` + ${sel.length - 3} more` : '') : '🎲 Mix of everything';
+  const sub = sel.length ? `${plural(sel.length, 'category', 'categories')} · ${cards} cards` : `All ${cats.length} categories · ${cards} cards`;
+  return `<button class="pickrow" data-a="catSheet" data-v="${mode}:${letter}"><span class="pr-main">${esc(main)}</span><span class="pr-sub">${sub}</span><span class="pr-go">Change</span></button>`;
+}
+const HINTS = [
+  ['cat', 'Category hint', 'The imposter sees the category. Best for most groups.'],
+  ['none', 'No hint', 'The imposter gets nothing. Much harder to bluff.'],
+  ['under', 'Undercover', 'The imposter gets a similar word and has no idea they are the imposter.']
+];
 SETUP.imp = () => {
   const cfg = S.cfg.imp, n = S.players.length, maxI = L.maxImposters(Math.max(n, 3)), imps = Math.min(cfg.imps, maxI);
   return top('Imposter', 'imp')
-    + panel('Players', n >= 3 ? plural(n, 'player') : '3 or more', playerEditor())
-    + panel('Categories', cfg.cats.length ? cfg.cats.length + ' picked' : 'mix of everything', catPicker('imp', 'i', true))
-    + panel('Options', '',
-      optRow('Imposters', seg('imp.imps', [1, 2, 3].map(k => [k, String(k), k > maxI]), imps), n >= 3 && maxI < 3 ? `More imposters unlock at ${maxI === 1 ? 5 : 7} players.` : '')
-      + optRow('The imposter gets', seg('imp.hint', [['cat', 'The category'], ['none', 'Nothing'], ['under', 'A decoy word']]), cfg.hint === 'under' ? 'Decoy word: the imposter sees a similar word from the same category and does not know they are the imposter.' : '')
+    + panel('Players', n >= 3 ? plural(n, 'player') : 'need 3 or more', playerEditor())
+    + panel('Category', '', catSummary('imp', 'i'))
+    + panel('Settings', '',
+      `<div class="setrow"><div><b>Imposters</b><small>${maxI === 3 ? 'Up to 3' : `More unlock at ${maxI === 1 ? 5 : 7} players`}</small></div><div class="stepper"><button class="btn sm" data-a="impImps" data-v="-1" ${imps <= 1 ? 'disabled' : ''} aria-label="One fewer imposter">−</button><output aria-live="polite">${imps}</output><button class="btn sm" data-a="impImps" data-v="1" ${imps >= maxI ? 'disabled' : ''} aria-label="One more imposter">+</button></div></div>`
+      + `<div class="opt"><span class="lbl2">Imposter's hint</span><div class="choices" role="radiogroup" aria-label="Imposter's hint">${HINTS.map(h => `<button class="choice${cfg.hint === h[0] ? ' on' : ''}" role="radio" aria-checked="${cfg.hint === h[0]}" data-a="opt" data-v="imp.hint:${h[0]}"><span class="radio" aria-hidden="true"></span><span><b>${h[1]}</b><small>${h[2]}</small></span></button>`).join('')}</div></div>`
       + optRow('Discussion timer', seg('imp.timer', [[0, 'Off'], [2, '2 min'], [3, '3 min'], [5, '5 min']])))
     + cta('impStart', 'Deal the cards', n < 3 ? 'Add at least 3 players' : '');
 };
+A.impImps = v => {
+  const maxI = L.maxImposters(Math.max(S.players.length, 3));
+  S.cfg.imp.imps = L.clamp(Math.min(S.cfg.imp.imps, maxI) + Number(v), 1, maxI); saveCfg(); render();
+};
+A.catSheet = v => { const p = v.split(':'); S.modal = { t: 'cats', mode: p[0], letter: p[1] }; render(); };
 SETUP.vibe = () => {
   const cfg = S.cfg.vibe;
   return top('Vibe Check', 'vibe')
@@ -377,53 +394,98 @@ A.impStart = () => {
     mode: 'imp', names: S.players.slice(), cat: catId, word: word.w, hint: cfg.hint,
     alt: cfg.hint === 'under' ? L.pick(cat.items.filter(w => w !== word.w)) : null,
     imps: L.sample(S.players.map((_, i) => i), Math.min(cfg.imps, L.maxImposters(n))),
-    i: 0, who: 0, peek: false, phase: 'pass', starter: Math.floor(Math.random() * n),
-    timer: cfg.timer * 60, left: cfg.timer * 60, run: false, counted: false
+    i: 0, who: 0, flipped: false, phase: 'deal', starter: Math.floor(Math.random() * n),
+    timer: cfg.timer * 60, left: cfg.timer * 60, run: false, accused: null, steal: null
   };
-  S.mode = 'imp'; go('game');
+  T.dealt = null; S.mode = 'imp'; go('game');
 };
+// Every card looks the same from across the room: same colors for the crew and the imposter.
+function impCard(idx, anim) {
+  const g = S.g, cat = catById(g.cat) || { name: 'Mystery', emoji: '?' }, isImp = g.imps.indexOf(idx) >= 0, nm = esc(g.names[idx]);
+  const catLine = esc(cat.emoji + ' ' + cat.name);
+  let lbl = 'Your secret word', word = g.word, foot = catLine;
+  if (g.hint === 'under') word = isImp ? g.alt : g.word;
+  else if (isImp) { lbl = 'Your role'; word = 'Imposter'; foot = g.hint === 'cat' ? 'Hint: ' + catLine : 'No hint. Blend in!'; }
+  return `<div class="flip${g.flipped ? ' flipped' : ''}${anim ? ' deal' : ''}" id="imp-card" role="button" tabindex="0" data-a="impFlip"><div class="flip-in">
+    <div class="face back" ${g.flipped ? 'aria-hidden="true"' : ''}><span class="cb-name">${nm}</span><span class="cb-mark" aria-hidden="true">?</span><span class="cb-tap">Tap to see your card</span></div>
+    <div class="face front" ${g.flipped ? '' : 'aria-hidden="true"'}><span class="cf-lbl">${lbl}</span><span class="cf-word">${esc(word)}</span><span class="cf-foot">${foot}</span></div>
+  </div></div>`;
+}
+const impProgress = g => `<div class="seen" aria-label="Who has seen their card">${g.names.map((nm, i) => `<span class="sp${i < g.i ? ' done' : i === g.i ? ' now' : ''}">${i < g.i ? '✓ ' : ''}${esc(nm)}</span>`).join('')}</div>`;
 GAME.imp = () => {
   const g = S.g, n = g.names.length, cat = catById(g.cat) || { name: 'Mystery', emoji: '?' }, head = gtop('Imposter');
-  if (g.phase === 'pass') {
-    const nm = g.names[g.i];
-    return head + `<div class="stage"><p class="kick">Card ${g.i + 1} of ${n}</p><h2 class="huge">Pass the phone to ${esc(nm)}</h2><p class="lead">Everyone else, look away.</p><button class="btn big go" data-a="impShow">I'm ${esc(nm)}. Show my card</button></div>`;
-  }
-  if (g.phase === 'card') {
-    const idx = g.peek ? g.who : g.i, isImp = g.imps.indexOf(idx) >= 0, nm = esc(g.names[idx]);
-    let card;
-    if (g.hint === 'under') card = `<div class="bigcard pop"><p class="lbl">${nm}, your secret word is</p><p class="word">${esc(isImp ? g.alt : g.word)}</p><p class="cat">${esc(cat.emoji)} ${esc(cat.name)}</p></div>`;
-    else if (isImp) card = `<div class="bigcard alert pop"><p class="lbl">Shh, ${nm}. You are</p><p class="word">The imposter</p><p class="cat">${g.hint === 'cat' ? 'Category: ' + esc(cat.emoji) + ' ' + esc(cat.name) : 'No hint. Listen closely and blend in.'}</p></div>`;
-    else card = `<div class="bigcard pop"><p class="lbl">${nm}, the secret word is</p><p class="word">${esc(g.word)}</p><p class="cat">${esc(cat.emoji)} ${esc(cat.name)}</p></div>`;
-    const last = !g.peek && g.i === n - 1;
-    return head + `<div class="stage">${card}<button class="btn big" data-a="impHide">${g.peek ? 'Hide it' : last ? "Hide it. Everyone's in" : 'Hide it and pass it on'}</button></div>`;
+  const imps = g.imps.slice().sort((a, b) => a - b), many = imps.length > 1;
+  if (g.phase === 'deal' || g.phase === 'peekcard') {
+    const peek = g.phase === 'peekcard', idx = peek ? g.who : g.i, nm = esc(g.names[idx]);
+    const key = (peek ? 'p' : 'd') + idx, anim = T.dealt !== key; T.dealt = key;
+    const next = !peek && idx + 1 < n ? g.names[idx + 1] : null;
+    return head + `<div class="stage">${peek ? '' : impProgress(g)}
+      <p class="lead c" id="imp-tip">${g.flipped ? 'Got it? Hide it before you pass the phone.' : `Hand the phone to <b>${nm}</b>. Only ${nm} looks.`}</p>
+      ${impCard(idx, anim)}
+      <button class="btn big go" id="imp-next" data-a="impNext"${g.flipped ? '' : ' hidden'}>${peek ? 'Hide it' : next ? 'Hide it and pass to ' + esc(next) : "Hide it. Everyone's in"}</button></div>`;
   }
   if (g.phase === 'clues') {
-    return head + `<div class="stage"><p class="kick">Everyone has seen a card</p><h2 class="huge">${esc(g.names[g.starter])} goes first</h2>
-      <section class="panel"><ol class="steps"><li>Go around the circle. Each person says one word or short phrase linked to the secret word.</li><li>Do two laps, then argue about who sounded off.</li><li>When you're ready, vote together.</li></ol></section>
-      ${g.timer ? `<section class="panel timer"><output id="imp-time">${L.fmtTime(g.left)}</output><div class="row"><button class="btn sm go" id="imp-tbtn" data-a="impTimer">${g.run ? 'Pause' : g.left <= 0 ? 'Restart' : 'Start timer'}</button><button class="btn sm" data-a="impAdd">+30s</button></div></section>` : ''}
-      <button class="btn big go" data-a="impVote">Time to vote</button><button class="btn ghost" data-a="impPeek">Someone forgot their word</button></div>`;
+    const order = g.names.map((_, k) => (g.starter + k) % n);
+    return head + `<div class="stage">${g.hint !== 'none' ? `<p class="pill">${esc(cat.emoji)} ${esc(cat.name)}</p>` : ''}
+      <h2 class="huge">${esc(g.names[g.starter])} goes first</h2>
+      <ol class="order" aria-label="Clue order">${order.map((i, k) => `<li><span>${k + 1}</span>${esc(g.names[i])}</li>`).join('')}</ol>
+      <p class="lead">Say one word that hints at the secret word. Go around twice, then vote.</p>
+      ${g.timer ? `<div class="timer"><output id="imp-time">${L.fmtTime(g.left)}</output><div class="row"><button class="btn sm go" id="imp-tbtn" data-a="impTimer">${g.run ? 'Pause' : g.left <= 0 ? 'Restart' : 'Start timer'}</button><button class="btn sm" data-a="impAdd">+30s</button></div></div>` : ''}
+      <button class="btn big go" data-a="impVote">Vote</button><button class="btn ghost" data-a="impPeek">Forgot your word?</button></div>`;
   }
   if (g.phase === 'peek') {
-    return head + `<div class="stage"><h2 class="huge">Who needs another look?</h2><p class="lead">Only that person should see the next screen.</p><div class="names">${g.names.map((nm, i) => `<button class="btn" data-a="impPeekPick" data-v="${i}">${esc(nm)}</button>`).join('')}</div><button class="btn ghost" data-a="impBack">Never mind</button></div>`;
+    return head + `<div class="stage"><h2 class="huge">Who needs another look?</h2><div class="names">${g.names.map((nm, i) => `<button class="btn" data-a="impPeekPick" data-v="${i}">${esc(nm)}</button>`).join('')}</div><button class="btn ghost" data-a="impBack">Never mind</button></div>`;
   }
   if (g.phase === 'vote') {
-    return head + `<div class="stage"><h2 class="huge">Point at the imposter</h2><p class="lead">Everyone points at once on three. Whoever gets the most fingers is accused.</p><div class="count" id="imp-count">${g.counted ? 'Point!' : '3'}</div>${g.counted ? '<button class="btn big go" data-a="impReveal">Reveal the imposter</button>' : '<button class="btn big go" id="imp-cbtn" data-a="impCount">Count us down</button>'}</div>`;
+    return head + `<div class="stage c"><h2 class="huge">Who's the imposter?</h2><p class="lead">On three, everyone points at their suspect.</p><div class="count" id="imp-count">3</div><button class="btn big go" id="imp-cbtn" data-a="impCount">Count down</button></div>`;
   }
-  const who = g.imps.slice().sort((a, b) => a - b).map(i => g.names[i]);
-  return head + `<div class="stage"><div class="bigcard alert pop"><p class="lbl">The imposter${who.length > 1 ? 's were' : ' was'}</p><p class="word">${esc(who.join(' & '))}</p></div>
-    <section class="panel"><p>The secret word was <b>${esc(g.word)}</b> (${esc(cat.name)}).</p>${g.hint === 'under' ? `<p class="note">The decoy word was <b>${esc(g.alt)}</b>.</p>` : '<p class="note">Caught? The imposter gets one guess at the secret word. A right answer steals the win.</p>'}</section>
+  if (g.phase === 'accuse') {
+    return head + `<div class="stage"><h2 class="huge">Who got the most votes?</h2><p class="lead">Tap them to see if you were right. Tied? Point again between the tied players.</p><div class="names">${g.names.map((nm, i) => `<button class="btn" data-a="impAccuse" data-v="${i}">${esc(nm)}</button>`).join('')}</div><button class="btn ghost" data-a="impReveal">Skip and just reveal</button></div>`;
+  }
+  const under = g.hint === 'under', caught = g.accused != null && g.imps.indexOf(g.accused) >= 0;
+  if (caught && !under && g.steal == null) {
+    const an = esc(g.names[g.accused]);
+    return head + `<div class="stage"><div class="verdict good pop"><p class="v-head">Caught!</p><p class="v-sub">${an} is ${many ? 'an' : 'the'} imposter.</p></div>
+      <div class="bigcard"><p class="lbl">Last chance, ${an}</p><p class="word steal">Guess the secret word</p><p class="cat">Say it out loud. Get it right and you steal the win.</p></div>
+      <div class="duo"><button class="btn big go" data-a="impSteal" data-v="1">They got it</button><button class="btn big" data-a="impSteal" data-v="0">They missed</button></div></div>`;
+  }
+  let verdict = '';
+  if (g.accused != null) {
+    const an = esc(g.names[g.accused]), crew = caught && g.steal !== true;
+    const why = !caught ? `${an} was innocent.` : under ? 'You found the undercover player.' : g.steal ? `Caught, but ${an} guessed the word.` : `Caught, and ${an} missed the word.`;
+    verdict = `<div class="verdict ${crew ? 'good' : 'bad'} pop"><p class="v-head">${crew ? 'Crew wins!' : many ? 'Imposters win!' : 'Imposter wins!'}</p><p class="v-sub">${why}</p></div>`;
+  }
+  return head + `<div class="stage">${verdict}
+    <div class="bigcard${verdict ? '' : ' pop'}"><p class="lbl">The imposter${many ? 's were' : ' was'}</p><p class="word">${esc(imps.map(i => g.names[i]).join(' & '))}</p>
+      <div class="reveal-word"><span>Secret word</span><b>${esc(g.word)}</b><small>${esc(cat.emoji)} ${esc(cat.name)}</small></div>
+      ${under ? `<div class="reveal-word"><span>Decoy word</span><b>${esc(g.alt)}</b></div>` : ''}</div>
     <button class="btn big go" data-a="impStart">Play again</button><button class="btn ghost" data-a="setup" data-v="imp">Change settings</button></div>`;
 };
-A.impShow = () => { S.g.phase = 'card'; render(); SFX.flip(); };
-A.impHide = () => {
+A.impFlip = () => {
   const g = S.g;
-  if (g.peek) { g.peek = false; g.phase = 'clues'; }
-  else { g.i++; g.phase = g.i >= g.names.length ? 'clues' : 'pass'; }
-  render();
+  if (!g || (g.phase !== 'deal' && g.phase !== 'peekcard') || g.flipped) return;
+  g.flipped = true;
+  const c = document.getElementById('imp-card');
+  if (c) {
+    c.classList.remove('deal'); c.classList.add('flipped');
+    const faces = c.querySelectorAll('.face');
+    faces[0].setAttribute('aria-hidden', 'true'); faces[1].removeAttribute('aria-hidden');
+  }
+  const b = document.getElementById('imp-next'), t = document.getElementById('imp-tip');
+  if (b) b.hidden = false;
+  if (t) t.textContent = 'Got it? Hide it before you pass the phone.';
+  SFX.flip(); haptic(20);
+};
+A.impNext = () => {
+  const g = S.g;
+  g.flipped = false;
+  if (g.phase === 'peekcard') g.phase = 'clues';
+  else { g.i++; if (g.i >= g.names.length) g.phase = 'clues'; }
+  render(); window.scrollTo(0, 0);
 };
 A.impPeek = () => { S.g.phase = 'peek'; render(); };
 A.impBack = () => { S.g.phase = 'clues'; render(); };
-A.impPeekPick = v => { const g = S.g; g.who = +v; g.peek = true; g.phase = 'card'; render(); SFX.flip(); };
+A.impPeekPick = v => { const g = S.g; g.who = +v; g.flipped = false; g.phase = 'peekcard'; render(); window.scrollTo(0, 0); };
 function impShowTime() {
   const g = S.g, o = document.getElementById('imp-time'), b = document.getElementById('imp-tbtn');
   if (o) o.textContent = L.fmtTime(g.left);
@@ -443,20 +505,31 @@ A.impTimer = () => {
   impShowTime();
 };
 A.impAdd = () => { S.g.left += 30; impShowTime(); };
-A.impVote = () => { const g = S.g; g.run = false; clearInterval(T.imp); g.phase = 'vote'; g.counted = false; render(); };
+A.impVote = () => { const g = S.g; g.run = false; clearInterval(T.imp); g.phase = 'vote'; render(); window.scrollTo(0, 0); };
 A.impCount = () => {
   const g = S.g, btn = document.getElementById('imp-cbtn');
   if (btn) btn.disabled = true;
   let n = 3;
   const step = () => {
     const el = document.getElementById('imp-count');
-    if (!el || S.g !== g) return;
+    if (!el || S.g !== g || g.phase !== 'vote') return;
     if (n > 0) { el.textContent = n; bump(el); SFX.count(); n--; T.cd = setTimeout(step, 850); }
-    else { el.textContent = 'Point!'; bump(el); SFX.go(); haptic(200); g.counted = true; T.cd = setTimeout(() => { if (S.g === g && g.phase === 'vote') render(); }, 1000); }
+    else { el.textContent = 'Point!'; bump(el); SFX.go(); haptic(200); T.cd = setTimeout(() => { if (S.g === g && g.phase === 'vote') { g.phase = 'accuse'; render(); window.scrollTo(0, 0); } }, 1100); }
   };
   step();
 };
-A.impReveal = () => { S.g.phase = 'reveal'; render(); SFX.reveal(); confetti(); };
+A.impAccuse = v => {
+  const g = S.g;
+  g.accused = +v; g.steal = null; g.phase = 'reveal'; render(); window.scrollTo(0, 0);
+  if (g.imps.indexOf(g.accused) < 0) SFX.buzz();
+  else if (g.hint === 'under') { SFX.win(); confetti(); }
+  else SFX.reveal();
+};
+A.impSteal = v => {
+  const g = S.g; g.steal = v === '1'; render(); window.scrollTo(0, 0);
+  if (g.steal) SFX.buzz(); else { SFX.win(); confetti(); }
+};
+A.impReveal = () => { const g = S.g; g.accused = null; g.steal = null; g.phase = 'reveal'; render(); window.scrollTo(0, 0); SFX.reveal(); };
 
 /* ---------- Vibe Check ---------- */
 function vbOrder() {
@@ -972,12 +1045,25 @@ const MODAL = {
   confirm: m => `<h2>${esc(m.title)}</h2>${m.text ? `<p>${esc(m.text)}</p>` : ''}<div class="row"><button class="btn go" data-a="${m.yes}">${esc(m.yesLabel || 'Yes')}</button><button class="btn" data-a="closeModal">Cancel</button></div>`,
   cat: m => { const c = catById(m.id); if (!c) return '<h2>Not found</h2>'; return `<h2>${esc(c.emoji)} ${esc(c.name)}</h2><p class="note" style="margin:0 0 12px">${plural(c.items.length, 'card')} · ${esc(modesText(c))}</p><ul class="preview">${c.items.map(w => `<li>${esc(w)}</li>`).join('')}</ul>`; },
   copy: m => `<h2>Copy this</h2><p class="note" style="margin:0 0 10px">Your browser blocked copying. Select the text and copy it yourself.</p><textarea readonly id="copy-text" aria-label="Text to copy">${esc(m.text)}</textarea>`,
+  cats: m => {
+    const cats = catsFor(m.letter), sel = S.cfg[m.mode].cats.filter(id => cats.some(c => c.id === id));
+    const tile = (a, v, on, em, name, sub, key) => `<button class="tile${on ? ' on' : ''}" data-a="${a}" data-v="${esc(v)}" data-name="${esc(key)}" aria-pressed="${on}"><span class="te" aria-hidden="true">${esc(em)}</span><b>${esc(name)}</b><small>${sub}</small></button>`;
+    return `<div class="sheet-head"><h2>Categories</h2><input type="search" class="find" id="find-cats-${m.mode}" data-filter="tiles-${m.mode}" placeholder="Search ${cats.length} categories" aria-label="Search categories" autocomplete="off"></div>
+      <div class="tiles" id="tiles-${m.mode}">${tile('catMix', m.mode, !sel.length, '🎲', 'Mix of everything', 'All ' + cats.length, 'mix of everything')}${cats.map(c => tile('catPick', m.mode + ':' + c.id, sel.indexOf(c.id) >= 0, c.emoji, c.name, plural(c.items.length, 'card'), c.name.toLowerCase())).join('')}</div>
+      <div class="sheet-cta"><button class="btn big go" data-a="closeModal">${sel.length ? 'Done · ' + plural(sel.length, 'category', 'categories') : 'Done · mix of everything'}</button></div>`;
+  },
   restore: () => `<h2>Restore a backup</h2><p class="note" style="margin:0">Paste a backup you copied earlier. Its categories and players get merged in.</p><label for="rs-text">Backup</label><textarea id="rs-text" placeholder="Paste here"></textarea><div class="row"><button class="btn go" data-a="doRestore">Restore</button></div>`
 };
 function renderModal() {
   const m = S.modal;
-  if (!m || !MODAL[m.t]) { modalEl.innerHTML = ''; return; }
-  modalEl.innerHTML = `<div class="scrim" data-a="closeModal"></div><div class="sheet" role="dialog" aria-modal="true"><button class="x" data-a="closeModal" aria-label="Close">×</button>${MODAL[m.t](m)}</div>`;
+  if (!m || !MODAL[m.t]) { modalEl.innerHTML = ''; T.modalKey = null; return; }
+  // Keep the sheet's scroll spot (and skip the slide-in) when it redraws after a tap inside it.
+  const key = [m.t, m.mode, m.m, m.id].join('|'), same = T.modalKey === key;
+  const prev = modalEl.querySelector('.sheet'), keep = same && prev ? prev.scrollTop : 0;
+  const mode = MODES[m.mode] ? m.mode : (S.screen === 'setup' || S.screen === 'game') && MODES[S.mode] ? S.mode : null;
+  modalEl.innerHTML = `<div class="scrim" data-a="closeModal"></div><div class="sheet${same ? '' : ' anim'}" role="dialog" aria-modal="true" style="--c:${mode ? MODES[mode].color : 'var(--gold)'}"><button class="x" data-a="closeModal" aria-label="Close">×</button>${MODAL[m.t](m)}</div>`;
+  if (keep) modalEl.querySelector('.sheet').scrollTop = keep;
+  T.modalKey = key;
 }
 
 /* ---------- events ---------- */
@@ -1017,7 +1103,7 @@ window.addEventListener('resize', () => {
 function snapshot() {
   const g = S.g ? JSON.parse(JSON.stringify(S.g)) : null;
   if (g && g.mode === 'head' && ['count', 'play', 'end'].indexOf(g.phase) >= 0) g.phase = 'ready';
-  if (g && g.mode === 'imp') g.run = false;
+  if (g && g.mode === 'imp') { g.run = false; g.flipped = false; }
   return { v: 1, screen: S.screen, mode: S.mode, g, edit: S.edit, players: S.players, custom: S.custom, cfg: S.cfg, sound: S.sound };
 }
 function start(data) {
@@ -1027,6 +1113,7 @@ function start(data) {
     if (!S.custom.length && Array.isArray(d.custom)) S.custom = d.custom.filter(c => c && typeof c.name === 'string' && Array.isArray(c.items));
     if (d.cfg && !store.get('cfg', null)) for (const k in DEF) S.cfg[k] = Object.assign({}, DEF[k], d.cfg[k] || {});
     if (V[d.screen]) { S.screen = d.screen; S.mode = d.mode; S.g = d.g || null; S.edit = d.edit || null; }
+    if (S.g && S.g.mode === 'imp' && (S.g.phase === 'pass' || S.g.phase === 'card')) { S.g.phase = S.g.peek ? 'peekcard' : 'deal'; S.g.flipped = false; }
     if (S.screen === 'game' && (!S.g || !GAME[S.g.mode])) S.screen = 'home';
     if ((S.screen === 'setup' || S.screen === 'game') && !MODES[S.mode]) S.screen = 'home';
     if (S.screen === 'catEdit' && !S.edit) S.screen = 'cats';
