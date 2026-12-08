@@ -98,6 +98,7 @@ const S = {
   players: asArr(store.get('players', []), []).filter(p => typeof p === 'string').slice(0, 20),
   custom: asArr(store.get('custom', []), []).filter(c => c && typeof c.name === 'string' && Array.isArray(c.items)),
   sound: store.get('sound', true) !== false,
+  buzz: store.get('buzz', true) !== false,
   used: store.get('used', {}) || {},
   cfg: {}
 };
@@ -128,44 +129,162 @@ function markUsed(list) {
   store.set('used', S.used);
 }
 
-/* ---------- sound, buzz, confetti, toast ---------- */
-let AC = null;
+/* ---------- sound: every effect is made on the spot with Web Audio, so there are no sound files ---------- */
+let AC = null, OUT = null, NOISE = null;
+const FX = { heard: false, felt: false }; // whether the current tap's action already made its own sound or buzz
 function audioUnlock() {
   if (!S.sound) return;
   try {
-    if (!AC) { const Ctx = window.AudioContext || window.webkitAudioContext; if (!Ctx) return; AC = new Ctx(); }
-    if (AC.state === 'suspended') AC.resume().catch(() => {});
+    if (!AC) {
+      const Ctx = window.AudioContext || window.webkitAudioContext;
+      if (!Ctx) return;
+      AC = new Ctx();
+      OUT = AC.createGain(); OUT.gain.value = 0.9;
+      try { // a gentle limiter keeps stacked sounds loud on phone speakers without crackling
+        const comp = AC.createDynamicsCompressor();
+        comp.threshold.value = -18; comp.knee.value = 12; comp.ratio.value = 4; comp.attack.value = 0.003; comp.release.value = 0.2;
+        OUT.connect(comp); comp.connect(AC.destination);
+      } catch (e) { OUT.connect(AC.destination); }
+      const len = Math.floor(AC.sampleRate * 0.8), buf = AC.createBuffer(1, len, AC.sampleRate), d = buf.getChannelData(0);
+      for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+      NOISE = buf;
+    }
+    if (AC.state !== 'running') AC.resume().catch(() => {});
   } catch (e) { AC = null; }
+}
+function amp(t0, vol, att, dur) {
+  const g = AC.createGain();
+  g.gain.setValueAtTime(0.0001, t0);
+  g.gain.exponentialRampToValueAtTime(vol, t0 + att);
+  g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+  g.connect(OUT);
+  return g;
 }
 function tone(f, dur, type, vol, delay, slide) {
   if (!S.sound || !AC) return;
+  FX.heard = true;
   try {
-    const t0 = AC.currentTime + (delay || 0), o = AC.createOscillator(), g = AC.createGain();
+    const t0 = AC.currentTime + (delay || 0), o = AC.createOscillator();
     o.type = type || 'triangle';
     o.frequency.setValueAtTime(f, t0);
     if (slide) o.frequency.exponentialRampToValueAtTime(slide, t0 + dur);
-    g.gain.setValueAtTime(0.0001, t0);
-    g.gain.exponentialRampToValueAtTime(vol || 0.15, t0 + 0.012);
-    g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
-    o.connect(g); g.connect(AC.destination);
+    o.connect(amp(t0, vol || 0.15, Math.min(0.012, dur / 4), dur));
     o.start(t0); o.stop(t0 + dur + 0.05);
   } catch (e) { /* audio refused */ }
 }
+// Filtered noise: card swishes, drum hits, clock ticks.
+function noise(dur, vol, delay, o) {
+  if (!S.sound || !AC || !NOISE) return;
+  FX.heard = true;
+  o = o || {};
+  try {
+    const t0 = AC.currentTime + (delay || 0), src = AC.createBufferSource(), flt = AC.createBiquadFilter();
+    src.buffer = NOISE; src.loop = true;
+    flt.type = o.type || 'bandpass'; flt.Q.value = o.q || 1;
+    flt.frequency.setValueAtTime(o.f || 2000, t0);
+    if (o.to) flt.frequency.exponentialRampToValueAtTime(o.to, t0 + dur);
+    src.connect(flt); flt.connect(amp(t0, vol, o.att || 0.004, dur));
+    src.start(t0, Math.random() * 0.5); src.stop(t0 + dur + 0.05);
+  } catch (e) { /* audio refused */ }
+}
+const run = (fs, step, dur, vol, d) => fs.forEach((f, i) => tone(f, dur, 'triangle', vol, (d || 0) + i * step));
+const sparkle = d => noise(0.35, 0.045, d, { type: 'highpass', f: 7000, att: 0.01 });
+const knock = d => { noise(0.06, 0.3, d, { type: 'lowpass', f: 1500 }); tone(300, 0.09, 'triangle', 0.26, d, 130); };
 const SFX = {
-  tap: () => tone(660, 0.05, 'triangle', 0.07),
-  flip: () => tone(520, 0.09, 'triangle', 0.09, 0, 780),
-  ok: () => { tone(784, 0.1, 'triangle', 0.2); tone(1175, 0.18, 'triangle', 0.18, 0.09); },
-  pass: () => tone(330, 0.22, 'sawtooth', 0.06, 0, 196),
-  tick: () => tone(1250, 0.04, 'square', 0.035),
-  count: () => tone(523, 0.14, 'triangle', 0.17),
-  go: () => tone(1046, 0.3, 'triangle', 0.2),
-  buzz: () => { tone(147, 0.55, 'sawtooth', 0.12); tone(152, 0.55, 'square', 0.05); },
-  reveal: () => [523, 659, 784, 1046].forEach((f, i) => tone(f, 0.18, 'triangle', 0.14, i * 0.09)),
-  sold: () => { tone(1318, 0.07, 'square', 0.05); tone(1760, 0.24, 'triangle', 0.14, 0.07); },
-  win: () => [659, 784, 988, 1318].forEach((f, i) => tone(f, 0.22, 'triangle', 0.14, i * 0.11))
+  // taps and menus
+  tap: () => { noise(0.02, 0.07, 0, { type: 'highpass', f: 3000 }); tone(1150, 0.035, 'sine', 0.05); },
+  pop: () => tone(470, 0.1, 'sine', 0.17, 0, 940),
+  unpop: () => tone(760, 0.11, 'sine', 0.13, 0, 330),
+  open: () => noise(0.24, 0.1, 0, { f: 500, to: 2600, q: 0.9, att: 0.08 }),
+  whoosh: () => noise(0.36, 0.18, 0, { f: 320, to: 3000, q: 0.7, att: 0.13 }),
+  hush: () => noise(0.55, 0.1, 0, { type: 'highpass', f: 2500, to: 5000, att: 0.2 }),
+  // cards
+  deal: () => { noise(0.11, 0.13, 0, { type: 'highpass', f: 5000, to: 1600, att: 0.01 }); tone(392, 0.05, 'triangle', 0.05, 0.07); },
+  shuffle: () => { for (let i = 0; i < 10; i++) noise(0.04, 0.08 + (i % 3) * 0.025, i * 0.038, { f: 2400 + (i % 4) * 550, q: 1.3 }); noise(0.1, 0.13, 0.4, { type: 'highpass', f: 2400, to: 900 }); },
+  flip: () => { noise(0.08, 0.13, 0, { f: 1400, to: 4800, q: 1.1 }); tone(523, 0.09, 'triangle', 0.08, 0, 784); },
+  unflip: () => noise(0.07, 0.07, 0, { f: 4200, to: 1300, q: 1.1 }),
+  // clocks
+  tick: () => noise(0.025, 0.18, 0, { f: 3300, q: 6 }),
+  beep: () => { tone(1568, 0.09, 'square', 0.05); tone(1568, 0.09, 'triangle', 0.13); },
+  count: () => { tone(659, 0.17, 'square', 0.045); tone(659, 0.19, 'triangle', 0.17); },
+  go: () => { tone(1319, 0.4, 'square', 0.04); tone(1319, 0.4, 'triangle', 0.17); tone(1976, 0.32, 'triangle', 0.07, 0.03); },
+  buzzer: () => { tone(208, 0.8, 'sawtooth', 0.12); tone(220, 0.8, 'square', 0.05); },
+  // a snare roll that speeds up and gets louder, for reveals
+  drum: dur => { for (let t = 0, gap = 0.1; t < dur; t += gap, gap = Math.max(0.032, gap * 0.9)) { const k = t / dur; noise(0.06, 0.05 + 0.14 * k, t, { f: 1700 + 700 * k, q: 0.8 }); } },
+  crash: () => { knock(0); noise(1, 0.15, 0, { type: 'highpass', f: 4500 }); },
+  // results
+  ok: () => { tone(988, 0.1, 'triangle', 0.18); tone(1319, 0.24, 'triangle', 0.18, 0.08); sparkle(0.08); },
+  pass: () => { tone(494, 0.26, 'triangle', 0.15, 0, 233); noise(0.2, 0.05, 0, { f: 1200, to: 500 }); },
+  error: () => { tone(196, 0.08, 'square', 0.08); tone(175, 0.14, 'square', 0.08, 0.09); },
+  miss: () => { tone(392, 0.16, 'triangle', 0.14); tone(294, 0.34, 'triangle', 0.13, 0.15, 247); },
+  meh: () => { tone(587, 0.18, 'triangle', 0.13); tone(554, 0.26, 'triangle', 0.11, 0.13); },
+  good: () => run([784, 988], 0.09, 0.22, 0.15),
+  great: () => { run([784, 988, 1319], 0.08, 0.24, 0.15); sparkle(0.16); },
+  reveal: () => { run([523, 659, 784, 1047], 0.08, 0.22, 0.14); sparkle(0.3); },
+  win: () => { run([523, 659, 784, 1047], 0.1, 0.2, 0.15); [1047, 1319, 1568].forEach(f => tone(f, 0.8, 'triangle', 0.08, 0.44)); sparkle(0.44); },
+  lose: () => { run([659, 587, 523], 0.17, 0.22, 0.14); tone(440, 0.65, 'triangle', 0.14, 0.51, 330); },
+  points: p => SFX[['miss', 'meh', 'good', 'great', 'win'][p] || 'meh'](),
+  // game pieces
+  sold: () => { knock(0); knock(0.16); tone(1760, 0.42, 'triangle', 0.14, 0.32); tone(2637, 0.3, 'sine', 0.05, 0.32); },
+  coin: up => { tone(up ? 1319 : 988, 0.05, 'square', 0.045); tone(up ? 1976 : 1319, 0.1, 'square', 0.04, 0.05); },
+  cash: () => { run([1319, 1976, 2637], 0.05, 0.12, 0.06); sparkle(0.1); },
+  stamp: () => { knock(0); noise(0.05, 0.08, 0.01, { type: 'highpass', f: 3000 }); },
+  place: s => { knock(0); tone(1047 * Math.pow(0.94, s), 0.14, 'triangle', 0.12, 0.02); },
+  detent: v => tone(500 + v * 9, 0.02, 'sine', 0.06)
 };
-function haptic(ms) {
-  try { if (navigator.vibrate && (!navigator.userActivation || navigator.userActivation.hasBeenActive)) navigator.vibrate(ms); } catch (e) { /* no vibration */ }
+// Sound after a short pause, only if the same game is still on screen.
+function later(ms, f) { const g = S.g; setTimeout(() => { if (S.g === g) f(); }, ms); }
+
+/* ---------- vibration ---------- */
+// Android plays these patterns (ms on, ms off, ...). iPhones have no vibration API: Safari only ticks when a
+// switch control flips, and since iOS 26.5 only when a finger really taps it. So on iPhones every button gets
+// a see-through label holding a hidden switch (hxDress), and buzzes started by code only tick on older iOS.
+const BUZZ = {
+  tap: 8, pop: 12, flip: 16, deal: 10, place: 24, stamp: 40, detent: 4, warn: 22, count: 35, pass: 70,
+  go: [70, 50, 120], ok: [30, 50, 50], error: [45, 40, 45], reveal: [25, 45, 25, 45, 90],
+  win: [40, 60, 40, 60, 160], lose: [160, 90, 260], sold: [35, 80, 35, 90, 130], buzzer: [320, 90, 320, 90, 520]
+};
+// Pulses that speed up along with the drumroll.
+const drumBuzz = sec => { const p = []; for (let t = 0, gap = 100; t < sec * 1000; t += gap, gap = Math.max(34, gap * 0.9)) p.push(18, Math.round(gap - 18)); return p; };
+const canVibrate = typeof navigator.vibrate === 'function';
+const appleTouch = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+// ?hx=1 turns the iPhone labels on in any browser, for testing.
+const HX = { on: (appleTouch && !canVibrate) || /[?&]hx=1/.test(location.search), lbl: null, tapAt: -1e9 };
+const canBuzz = () => HX.on || (canVibrate && !!window.matchMedia && matchMedia('(pointer: coarse)').matches);
+function buzz(kind) {
+  const p = Array.isArray(kind) ? kind : BUZZ[kind];
+  if (!S.buzz || p == null) return;
+  FX.felt = true;
+  if (canVibrate) {
+    try { if (!navigator.userActivation || navigator.userActivation.hasBeenActive) navigator.vibrate(p); } catch (e) { /* no vibration */ }
+    return;
+  }
+  if (!HX.lbl) return;
+  // One tick per pulse, at most 3. Skip the first when the finger's own tap on a button just ticked.
+  const n = Math.min(3, Array.isArray(p) ? Math.ceil(p.length / 2) : 1), skip = performance.now() - HX.tapAt < 150 ? 1 : 0;
+  for (let i = skip; i < n; i++) setTimeout(() => { try { HX.lbl.click(); } catch (e) { /* no haptics */ } }, i * 130);
+}
+const HX_SEL = 'button[data-a], [role="button"][data-a], .hd-zone';
+function hxDress(root) {
+  const els = root.matches && root.matches(HX_SEL) ? [root] : [];
+  if (root.querySelectorAll) els.push(...root.querySelectorAll(HX_SEL));
+  els.forEach(el => {
+    if (el.querySelector(':scope > [data-hx]')) return;
+    if (getComputedStyle(el).position === 'static') el.style.position = 'relative';
+    el.insertAdjacentHTML('beforeend', '<label data-hx aria-hidden="true"><input type="checkbox" switch></label>');
+  });
+}
+function hxInit() {
+  if (!HX.on) return;
+  const box = document.createElement('label');
+  box.hidden = true; box.setAttribute('aria-hidden', 'true');
+  box.innerHTML = '<input type="checkbox" switch tabindex="-1">';
+  document.body.appendChild(box);
+  HX.lbl = box;
+  document.addEventListener('click', e => { if (e.isTrusted && e.target.hasAttribute && e.target.hasAttribute('data-hx')) HX.tapAt = performance.now(); }, true);
+  hxDress(document.body);
+  // Screens redraw all the time, so dress new buttons as they appear (and ones whose text was replaced).
+  new MutationObserver(list => list.forEach(m => { if (m.target.nodeType === 1) hxDress(m.target); })).observe(document.body, { childList: true, subtree: true });
 }
 function confetti(n) {
   if (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) return;
@@ -199,7 +318,7 @@ function wake(on) {
 }
 function stopTimers() {
   clearInterval(T.imp); clearInterval(T.hd);
-  clearTimeout(T.cd); clearTimeout(T.flash); clearTimeout(T.end);
+  clearTimeout(T.cd); clearTimeout(T.flash); clearTimeout(T.end); clearTimeout(T.drum); clearTimeout(T.vbr);
   wake(false);
 }
 
@@ -297,6 +416,7 @@ V.home = () => `
     <button class="btn ghost sm" data-a="go" data-v="players">Players · ${S.players.length}</button>
     <button class="btn ghost sm" data-a="go" data-v="cats">Categories · ${allCats().length}</button>
     <button class="btn ghost sm" data-a="sound" aria-pressed="${S.sound}">Sound ${S.sound ? 'on' : 'off'}</button>
+    ${canBuzz() ? `<button class="btn ghost sm" data-a="vib" aria-pressed="${S.buzz}">Vibrate ${S.buzz ? 'on' : 'off'}</button>` : ''}
   </nav>
   <p class="foot">Players, settings and your own categories are saved on this device.</p>`;
 
@@ -364,8 +484,9 @@ SETUP.imp = () => {
 A.impImps = v => {
   const maxI = L.maxImposters(Math.max(S.players.length, 3));
   S.cfg.imp.imps = L.clamp(Math.min(S.cfg.imp.imps, maxI) + Number(v), 1, maxI); saveCfg(); render();
+  if (Number(v) > 0) SFX.pop(); else SFX.unpop();
 };
-A.catSheet = v => { const p = v.split(':'); S.modal = { t: 'cats', mode: p[0], letter: p[1] }; render(); };
+A.catSheet = v => { const p = v.split(':'); S.modal = { t: 'cats', mode: p[0], letter: p[1] }; render(); SFX.open(); };
 const choiceBtn = (path, o, cur) => { const on = o[0] === cur; return `<button class="choice${on ? ' on' : ''}" role="radio" aria-checked="${on}" data-a="opt" data-v="${path}:${o[0]}"><span class="radio" aria-hidden="true"></span><span><b>${o[1]}</b><small>${o[2]}</small></span></button>`; };
 const VIBE_MODES = [
   [false, 'Everyone together', 'One team, one score. See how in sync your group is.'],
@@ -431,6 +552,7 @@ A.impStart = () => {
     timer: cfg.timer * 60, left: cfg.timer * 60, run: false, accused: null, steal: null
   };
   T.dealt = null; S.mode = 'imp'; go('game');
+  SFX.shuffle(); buzz('deal');
 };
 // Every card looks the same from across the room: same colors for the crew and the imposter.
 function impCard(idx, anim) {
@@ -477,6 +599,9 @@ GAME.imp = () => {
   if (g.phase === 'vote') {
     return head + `<div class="stage c"><h2 class="huge">Who's the imposter?</h2><p class="lead">On three, everyone points at their suspect.</p><div class="count" id="imp-count">3</div><button class="btn big go" id="imp-cbtn" data-a="impCount">Count down</button></div>`;
   }
+  if (g.phase === 'drum') {
+    return head + `<div class="stage c"><p class="kick">The votes are in</p><h2 class="huge">Is ${esc(g.names[g.accused])} ${many ? 'an' : 'the'} imposter?</h2><div class="drum" aria-hidden="true"><i></i><i></i><i></i></div></div>`;
+  }
   if (g.phase === 'accuse') {
     return head + `<div class="stage"><h2 class="huge">Who got the most votes?</h2><p class="lead">Tap them to see if you were right. Tied? Point again between the tied players.</p><div class="names">${g.names.map((nm, i) => `<button class="btn" data-a="impAccuse" data-v="${i}">${esc(nm)}</button>`).join('')}</div><button class="btn ghost" data-a="impReveal">Skip and just reveal</button></div>`;
   }
@@ -507,11 +632,11 @@ function setImpFace(c, up) {
   const f = c.querySelectorAll('.face');
   f[0].toggleAttribute('aria-hidden', up); f[1].toggleAttribute('aria-hidden', !up);
 }
-function hideImpCard() { const c = document.getElementById('imp-card'); if (c && c.classList.contains('flipped')) setImpFace(c, false); T.holdId = null; }
+function hideImpCard() { const c = document.getElementById('imp-card'); if (c && c.classList.contains('flipped')) { setImpFace(c, false); SFX.unflip(); } T.holdId = null; }
 function showImpCard() {
   const g = S.g, c = document.getElementById('imp-card');
   if (!c || !g || (g.phase !== 'deal' && g.phase !== 'peekcard')) return;
-  c.classList.remove('deal'); setImpFace(c, true); SFX.flip(); haptic(15);
+  c.classList.remove('deal'); setImpFace(c, true); SFX.flip(); buzz('flip');
   if (!g.seen) {
     g.seen = true;
     const b = document.getElementById('imp-next'), t = document.getElementById('imp-tip');
@@ -539,15 +664,16 @@ function bindHold() {
 window.addEventListener('blur', hideImpCard);
 document.addEventListener('visibilitychange', () => { if (document.hidden) hideImpCard(); });
 A.impNext = () => {
-  const g = S.g;
+  const g = S.g, dealing = g.phase === 'deal';
   g.seen = false;
   if (g.phase === 'peekcard') g.phase = 'clues';
   else { g.i++; if (g.i >= g.names.length) g.phase = 'clues'; }
   render(); window.scrollTo(0, 0);
+  if (dealing && g.phase === 'clues') { SFX.go(); buzz('go'); } else SFX.whoosh();
 };
-A.impPeek = () => { S.g.phase = 'peek'; render(); };
+A.impPeek = () => { S.g.phase = 'peek'; render(); SFX.open(); };
 A.impBack = () => { S.g.phase = 'clues'; render(); };
-A.impPeekPick = v => { const g = S.g; g.who = +v; g.seen = false; g.phase = 'peekcard'; render(); window.scrollTo(0, 0); };
+A.impPeekPick = v => { const g = S.g; g.who = +v; g.seen = false; g.phase = 'peekcard'; render(); window.scrollTo(0, 0); SFX.whoosh(); };
 function impShowTime() {
   const g = S.g, o = document.getElementById('imp-time'), b = document.getElementById('imp-tbtn');
   if (o) o.textContent = L.fmtTime(g.left);
@@ -557,17 +683,20 @@ function impTick() {
   const g = S.g;
   if (!g || g.mode !== 'imp' || !g.run) { clearInterval(T.imp); return; }
   const now = Date.now(); g.left -= (now - g.stamp) / 1000; g.stamp = now;
-  if (g.left <= 0) { g.left = 0; g.run = false; clearInterval(T.imp); SFX.buzz(); haptic(400); toast("Time's up. Go to the vote"); }
+  // The clock ticks through the last 10 seconds and beeps on the last 3.
+  const s = Math.ceil(g.left);
+  if (s !== T.impSec) { T.impSec = s; if (s > 0 && s <= 3) { SFX.beep(); buzz('warn'); } else if (s > 0 && s <= 10) SFX.tick(); }
+  if (g.left <= 0) { g.left = 0; g.run = false; clearInterval(T.imp); SFX.buzzer(); buzz('buzzer'); toast("Time's up. Go to the vote"); }
   impShowTime();
 }
 A.impTimer = () => {
   const g = S.g;
-  if (g.run) { g.run = false; clearInterval(T.imp); }
-  else { if (g.left <= 0) g.left = g.timer; g.run = true; g.stamp = Date.now(); clearInterval(T.imp); T.imp = setInterval(impTick, 250); }
+  if (g.run) { g.run = false; clearInterval(T.imp); SFX.unpop(); }
+  else { if (g.left <= 0) g.left = g.timer; g.run = true; g.stamp = Date.now(); T.impSec = Math.ceil(g.left); clearInterval(T.imp); T.imp = setInterval(impTick, 250); SFX.pop(); }
   impShowTime();
 };
-A.impAdd = () => { S.g.left += 30; impShowTime(); };
-A.impVote = () => { const g = S.g; g.run = false; clearInterval(T.imp); g.phase = 'vote'; render(); window.scrollTo(0, 0); };
+A.impAdd = () => { S.g.left += 30; impShowTime(); SFX.coin(true); };
+A.impVote = () => { const g = S.g; g.run = false; clearInterval(T.imp); g.phase = 'vote'; render(); window.scrollTo(0, 0); SFX.open(); };
 A.impCount = () => {
   const g = S.g, btn = document.getElementById('imp-cbtn');
   if (btn) btn.disabled = true;
@@ -575,23 +704,30 @@ A.impCount = () => {
   const step = () => {
     const el = document.getElementById('imp-count');
     if (!el || S.g !== g || g.phase !== 'vote') return;
-    if (n > 0) { el.textContent = n; bump(el); SFX.count(); n--; T.cd = setTimeout(step, 850); }
-    else { el.textContent = 'Point!'; bump(el); SFX.go(); haptic(200); T.cd = setTimeout(() => { if (S.g === g && g.phase === 'vote') { g.phase = 'accuse'; render(); window.scrollTo(0, 0); } }, 1100); }
+    if (n > 0) { el.textContent = n; bump(el); SFX.count(); buzz('count'); n--; T.cd = setTimeout(step, 850); }
+    else { el.textContent = 'Point!'; bump(el); SFX.go(); buzz('go'); T.cd = setTimeout(() => { if (S.g === g && g.phase === 'vote') { g.phase = 'accuse'; render(); window.scrollTo(0, 0); } }, 1100); }
   };
   step();
 };
+// A drumroll first, then the verdict.
 A.impAccuse = v => {
   const g = S.g;
-  g.accused = +v; g.steal = null; g.phase = 'reveal'; render(); window.scrollTo(0, 0);
-  if (g.imps.indexOf(g.accused) < 0) SFX.buzz();
-  else if (g.hint === 'under') { SFX.win(); confetti(); }
-  else SFX.reveal();
+  g.accused = +v; g.steal = null; g.phase = 'drum'; render(); window.scrollTo(0, 0);
+  SFX.drum(1.5); buzz(drumBuzz(1.5));
+  clearTimeout(T.drum);
+  T.drum = setTimeout(() => {
+    if (S.g !== g || g.phase !== 'drum') return;
+    g.phase = 'reveal'; render(); window.scrollTo(0, 0);
+    if (g.imps.indexOf(g.accused) < 0) { SFX.lose(); buzz('lose'); }
+    else if (g.hint === 'under') { SFX.crash(); SFX.win(); buzz('win'); confetti(); }
+    else { SFX.crash(); SFX.great(); buzz('reveal'); }
+  }, 1500);
 };
 A.impSteal = v => {
   const g = S.g; g.steal = v === '1'; render(); window.scrollTo(0, 0);
-  if (g.steal) SFX.buzz(); else { SFX.win(); confetti(); }
+  if (g.steal) { SFX.lose(); buzz('lose'); } else { SFX.win(); buzz('win'); confetti(); }
 };
-A.impReveal = () => { const g = S.g; g.accused = null; g.steal = null; g.phase = 'reveal'; render(); window.scrollTo(0, 0); SFX.reveal(); };
+A.impReveal = () => { const g = S.g; g.accused = null; g.steal = null; g.phase = 'reveal'; render(); window.scrollTo(0, 0); SFX.reveal(); buzz('reveal'); };
 
 /* ---------- Vibe Check ---------- */
 function vbOrder() {
@@ -618,6 +754,7 @@ A.vibeStart = () => {
     deck: vbOrder(), di: 0, card: null, target: 50, guess: 50, clue: '', phase: 'pass', last: null, peeked: false
   };
   vbDeal(); S.mode = 'vibe'; go('game');
+  SFX.shuffle(); buzz('deal');
 };
 const specEnds = (l, r) => `<div class="spec-ends"><span class="se l">← ${esc(l)}</span><span class="se r">${esc(r)} →</span></div>`;
 // Clue givers take turns in roster order; with two teams, each team rotates through its own players.
@@ -692,8 +829,9 @@ GAME.vibe = () => {
       <p class="lead c">Drag the needle. Talk it out, then lock it in.</p><button class="btn big go" data-a="vbLock">Lock it in</button></div>`;
   }
   if (g.phase === 'reveal') {
-    const s = g.last;
-    return head + `<div class="stage"><p class="kick">${round}${g.clue ? ' · “' + esc(g.clue) + '”' : ''}</p>
+    // Just locked in: the target waits for the drumroll before it swings into view.
+    const s = g.last, fresh = T.vbFresh; T.vbFresh = false;
+    return head + `<div class="stage${fresh ? ' suspense' : ''}"><p class="kick">${round}${g.clue ? ' · “' + esc(g.clue) + '”' : ''}</p>
       <div class="spec">${dial({ id: 'rev', target: g.target, guess: g.guess, cls: 'reveal' })}${ends}</div>
       <div class="vb-result p${s.pts} pop"><b>+${s.pts}</b><span>${esc(s.label)}<small>${s.d === 0 ? 'Right on it' : s.d + ' away'}</small></span></div>
       <div class="vb-board">${vbTrack()}</div>
@@ -716,13 +854,13 @@ GAME.vibe = () => {
     <button class="btn big go" data-a="vibeStart">Play again</button><button class="btn ghost" data-a="setup" data-v="vibe">Change settings</button></div>`;
 };
 /* Hold to peek: the target shows only while the clue giver holds the bar. */
-function hideVbPeek() { const el = document.getElementById('vb-peek'); if (el) el.classList.remove('show'); }
+function hideVbPeek() { const el = document.getElementById('vb-peek'); if (el && el.classList.contains('show')) { el.classList.remove('show'); SFX.unflip(); } }
 function bindPeek() {
   const el = document.getElementById('vb-peek');
   if (!el) return;
   let pid = null;
   const show = () => {
-    el.classList.add('show'); SFX.flip(); haptic(15);
+    el.classList.add('show'); SFX.flip(); buzz('flip');
     const g = S.g;
     if (g && !g.peeked) {
       g.peeked = true;
@@ -751,9 +889,15 @@ function bindScale() {
   const s = document.getElementById('vb-scale');
   if (!s) return;
   const show = v => {
+    const was = S.g.guess;
     S.g.guess = v; s.setAttribute('aria-valuenow', v);
     const n = document.getElementById('vb-needle');
     if (n) n.setAttribute('transform', `rotate(${dAng(v)} ${DIAL.cx} ${DIAL.cy})`);
+    // The dial clicks every 5 steps (and at both ends), rising in pitch toward the right.
+    if (v !== was && (Math.floor(v / 5) !== Math.floor(was / 5) || v === 0 || v === 100)) {
+      const now = performance.now();
+      if (!(now - T.detAt < 28)) { T.detAt = now; SFX.detent(v); buzz('detent'); }
+    }
   };
   // Point the needle at the finger: the angle around the hub becomes 0 (left) to 100 (right).
   const set = (x, y) => {
@@ -770,20 +914,31 @@ function bindScale() {
     e.preventDefault(); show(L.clamp(S.g.guess + d * (e.shiftKey ? 10 : 1), 0, 100));
   });
 }
-A.vbClue = () => { const g = S.g; g.phase = 'clue'; g.peeked = false; render(); window.scrollTo(0, 0); };
-A.vbNew = () => { const g = S.g; vbDeal(); g.clue = ''; g.peeked = false; render(); };
-A.vbHide = () => { const g = S.g, inp = document.getElementById('vb-clue'); if (inp) g.clue = inp.value.trim(); g.guess = 50; g.phase = 'guess'; render(); window.scrollTo(0, 0); };
+A.vbClue = () => { const g = S.g; g.phase = 'clue'; g.peeked = false; render(); window.scrollTo(0, 0); SFX.hush(); buzz('pop'); };
+A.vbNew = () => { const g = S.g; vbDeal(); g.clue = ''; g.peeked = false; render(); SFX.deal(); };
+A.vbHide = () => { const g = S.g, inp = document.getElementById('vb-clue'); if (inp) g.clue = inp.value.trim(); g.guess = 50; g.phase = 'guess'; render(); window.scrollTo(0, 0); SFX.whoosh(); buzz('pop'); };
 A.vbLock = () => {
   const g = S.g, s = L.vibeScore(g.target, g.guess);
   g.last = s; g.scores[g.teams ? g.turn % 2 : 0] += s.pts;
   (g.hist || (g.hist = []))[g.turn] = { pts: s.pts, clue: g.clue, giver: vbGiver(), card: g.card };
-  g.phase = 'reveal'; render(); window.scrollTo(0, 0);
-  if (s.pts === 4) { SFX.win(); confetti(); haptic(300); } else if (s.pts > 0) SFX.ok(); else SFX.pass();
+  g.phase = 'reveal'; T.vbFresh = true; render(); window.scrollTo(0, 0);
+  // Drumroll while the needle waits, then the target swings in with a sound for the score.
+  SFX.drum(0.85); buzz(drumBuzz(0.85));
+  clearTimeout(T.vbr);
+  T.vbr = setTimeout(() => {
+    if (S.g !== g || g.phase !== 'reveal') return;
+    SFX.points(s.pts); buzz(s.pts === 4 ? 'win' : s.pts > 0 ? 'ok' : 'lose');
+    if (s.pts === 4) confetti();
+  }, 900);
 };
 A.vbNext = () => {
   const g = S.g; g.turn++;
-  if (g.turn >= g.turns) { g.phase = 'end'; render(); SFX.win(); confetti(); }
-  else { vbDeal(); g.clue = ''; g.peeked = false; g.phase = 'pass'; render(); }
+  clearTimeout(T.vbr);
+  if (g.turn >= g.turns) {
+    g.phase = 'end'; render();
+    const p = g.teams ? 1 : g.scores[0] / (4 * g.turns);
+    if (p >= 0.55) { SFX.win(); buzz('win'); confetti(); } else if (p >= 0.3) { SFX.great(); buzz('ok'); } else { SFX.lose(); buzz('lose'); }
+  } else { vbDeal(); g.clue = ''; g.peeked = false; g.phase = 'pass'; render(); SFX.whoosh(); }
   window.scrollTo(0, 0);
 };
 
@@ -797,37 +952,45 @@ A.bidStart = () => {
   S.g = { mode: 'bid', cat: cat.id, budget: cfg.budget, slots: cfg.slots, ps: S.players.map(name => ({ name, money: cfg.budget, team: [] })), queue: draw([cat.id]).map(x => x.w), qi: 0, sel: null, price: 1, hist: [], phase: 'draft', votes: [], voter: 0, out: false };
   S.peekOpen = false; T.lot = -1;
   S.mode = 'bid'; go('game');
+  SFX.shuffle(); buzz('deal');
 };
-function bidAdvance() {
+// After a sale or a skip: the next card slides in, or the fanfare plays when every team is full.
+function bidAdvance(gap) {
   const g = S.g;
   g.sel = null; g.price = 1;
   if (g.qi >= g.queue.length || g.ps.every(p => slotsLeft(p) <= 0)) {
     g.out = g.ps.some(p => slotsLeft(p) > 0); g.phase = 'teams';
-    render(); window.scrollTo(0, 0); SFX.win(); confetti(60);
-  } else render();
+    render(); window.scrollTo(0, 0);
+    later(gap, () => { SFX.win(); buzz('win'); confetti(60); });
+  } else { render(); later(gap, () => { if (g.phase === 'draft') SFX.deal(); }); }
 }
 function bidPriceShow() {
   const g = S.g, o = document.getElementById('bid-price'), b = document.getElementById('bid-sold');
   if (o) o.textContent = '$' + g.price;
   if (b && g.sel != null) b.textContent = `Sold to ${g.ps[g.sel].name} for $${g.price}`;
 }
-A.bidSel = v => { const g = S.g, p = g.ps[+v]; if (!p || slotsLeft(p) <= 0) return; g.sel = +v; g.price = L.clamp(g.price, 1, maxOf(p)); render(); SFX.tap(); };
-A.bidAdj = v => { const g = S.g; if (g.sel == null) return; g.price = L.clamp(g.price + Number(v), 1, maxOf(g.ps[g.sel])); bidPriceShow(); };
-A.bidMax = () => { const g = S.g; if (g.sel == null) return; g.price = maxOf(g.ps[g.sel]); bidPriceShow(); };
+A.bidSel = v => { const g = S.g, p = g.ps[+v]; if (!p || slotsLeft(p) <= 0) return; g.sel = +v; g.price = L.clamp(g.price, 1, maxOf(p)); render(); SFX.pop(); buzz('pop'); };
+A.bidAdj = v => {
+  const g = S.g; if (g.sel == null) return;
+  const was = g.price;
+  g.price = L.clamp(g.price + Number(v), 1, maxOf(g.ps[g.sel])); bidPriceShow();
+  if (g.price === was) { SFX.error(); buzz('error'); } else { SFX.coin(g.price > was); buzz('tap'); }
+};
+A.bidMax = () => { const g = S.g; if (g.sel == null) return; g.price = maxOf(g.ps[g.sel]); bidPriceShow(); SFX.cash(); buzz('pop'); };
 A.bidSold = () => {
   const g = S.g; if (g.sel == null) return;
   const p = g.ps[g.sel], item = g.queue[g.qi];
   p.team.push({ item, price: g.price }); p.money -= g.price;
   g.hist.push({ t: 'sold', p: g.sel, price: g.price, qi: g.qi });
   markUsed([{ w: item, c: g.cat }]); g.qi++;
-  SFX.sold(); haptic(60); bidAdvance();
+  SFX.sold(); buzz('sold'); bidAdvance(700);
 };
-A.bidSkip = () => { const g = S.g; g.hist.push({ t: 'skip', qi: g.qi }); g.qi++; SFX.pass(); bidAdvance(); };
+A.bidSkip = () => { const g = S.g; g.hist.push({ t: 'skip', qi: g.qi }); g.qi++; SFX.pass(); buzz('pass'); bidAdvance(320); };
 A.bidUndo = () => {
   const g = S.g, h = g.hist.pop(); if (!h) return;
   if (h.t === 'sold') { const p = g.ps[h.p]; p.team.pop(); p.money += h.price; }
   g.qi = h.qi; g.sel = null; g.price = 1; g.phase = 'draft'; g.votes = []; g.voter = 0; T.lot = -1;
-  render(); toast('Undone');
+  render(); toast('Undone'); SFX.unpop();
 };
 function teamCard(p, o) {
   o = o || {};
@@ -876,15 +1039,16 @@ GAME.bid = () => {
     <div class="teams">${order.map(i => teamCard(g.ps[i], { win: tl.winners.indexOf(i) >= 0, votes: g.ps.length === 2 ? null : tl.t[i] })).join('')}</div>
     <div class="acts"><button class="btn big go" data-a="bidStart">Draft again</button><button class="btn ghost" data-a="setup" data-v="bid">Change category</button></div></div>`;
 };
-A.bidVote = () => { const g = S.g; g.votes = []; g.voter = 0; g.phase = g.ps.length === 2 ? 'judge' : 'vpass'; render(); window.scrollTo(0, 0); };
-A.bidVoteGo = () => { S.g.phase = 'vote'; render(); window.scrollTo(0, 0); };
+A.bidVote = () => { const g = S.g; g.votes = []; g.voter = 0; g.phase = g.ps.length === 2 ? 'judge' : 'vpass'; render(); window.scrollTo(0, 0); SFX.open(); };
+A.bidVoteGo = () => { S.g.phase = 'vote'; render(); window.scrollTo(0, 0); SFX.hush(); };
+const bidCrown = () => later(260, () => { SFX.win(); buzz('win'); confetti(); });
 A.bidCast = v => {
-  const g = S.g; g.votes.push(+v); g.voter++; SFX.tap();
-  if (g.voter >= g.ps.length) { g.phase = 'result'; render(); SFX.win(); confetti(); }
+  const g = S.g; g.votes.push(+v); g.voter++; SFX.stamp(); buzz('stamp');
+  if (g.voter >= g.ps.length) { g.phase = 'result'; render(); bidCrown(); }
   else { g.phase = 'vpass'; render(); }
   window.scrollTo(0, 0);
 };
-A.bidJudge = v => { const g = S.g; g.votes = [+v]; g.phase = 'result'; render(); window.scrollTo(0, 0); SFX.win(); confetti(); };
+A.bidJudge = v => { const g = S.g; g.votes = [+v]; g.phase = 'result'; render(); window.scrollTo(0, 0); SFX.stamp(); buzz('stamp'); bidCrown(); };
 
 /* ---------- Blind Rank ---------- */
 A.rankStart = () => {
@@ -894,6 +1058,7 @@ A.rankStart = () => {
   markUsed(picks); stopTimers();
   S.g = { mode: 'rank', cat: cat.id, items: picks.map(x => x.w), solo: !!cfg.solo, names: cfg.solo ? ['You'] : S.players.slice(), pi: 0, slots: new Array(size).fill(-1), k: 0, last: null, res: [], phase: cfg.solo ? 'rank' : 'pass' };
   T.card = -1; S.mode = 'rank'; go('game');
+  SFX.shuffle(); buzz('deal');
 };
 const finalList = slots => slots.map((it, s) => `<li><div class="slot"><span class="sn">${s + 1}</span><span class="st">${esc(S.g.items[it])}</span></div></li>`).join('');
 GAME.rank = () => {
@@ -931,26 +1096,27 @@ GAME.rank = () => {
     <ol class="cmp">${st.order.map((i, pos) => `<li><span class="sn">${pos + 1}</span><div><span class="ci">${esc(g.items[i])}</span><div class="cps">${g.res.map((r, p) => `<span class="dot" style="background:${col(p)}" title="${esc(g.names[p])}">${r[i]}</span>`).join('')}</div></div></li>`).join('')}</ol></section>
     <div class="acts"><button class="btn big go" data-a="rankStart">Rank a new set</button><button class="btn ghost" data-a="setup" data-v="rank">Change category</button></div></div>`;
 };
-A.rankGo = () => { S.g.phase = 'rank'; T.card = -1; render(); window.scrollTo(0, 0); };
+A.rankGo = () => { S.g.phase = 'rank'; T.card = -1; render(); window.scrollTo(0, 0); SFX.whoosh(); };
 A.rankPlace = v => {
   const g = S.g, s = +v;
   if (g.phase !== 'rank' || g.slots[s] !== -1) return;
-  g.slots[s] = g.k; g.last = s; g.k++; SFX.tap(); haptic(25);
+  g.slots[s] = g.k; g.last = s; g.k++; SFX.place(s); buzz('place');
   if (g.k >= g.items.length) {
     g.res.push(L.rankOf(g.slots)); g.phase = 'done';
     render(); window.scrollTo(0, 0);
-    if (g.solo) { SFX.win(); confetti(50); }
+    if (g.solo) later(220, () => { SFX.win(); buzz('win'); confetti(50); });
+    else later(220, () => SFX.good());
     return;
   }
-  render();
+  render(); later(170, () => { if (g.phase === 'rank') SFX.deal(); });
 };
 A.rankUndo = () => {
   const g = S.g; if (g.last == null) return;
   if (g.phase === 'done') { g.res.pop(); g.phase = 'rank'; }
-  g.slots[g.last] = -1; g.k--; g.last = null; T.card = -1; render();
+  g.slots[g.last] = -1; g.k--; g.last = null; T.card = -1; render(); SFX.unpop();
 };
-A.rankNext = () => { const g = S.g; g.pi++; g.slots = g.slots.map(() => -1); g.k = 0; g.last = null; g.phase = 'pass'; render(); window.scrollTo(0, 0); };
-A.rankCompare = () => { S.g.phase = 'compare'; render(); window.scrollTo(0, 0); SFX.reveal(); confetti(60); };
+A.rankNext = () => { const g = S.g; g.pi++; g.slots = g.slots.map(() => -1); g.k = 0; g.last = null; g.phase = 'pass'; render(); window.scrollTo(0, 0); SFX.whoosh(); };
+A.rankCompare = () => { S.g.phase = 'compare'; render(); window.scrollTo(0, 0); SFX.reveal(); buzz('reveal'); confetti(60); };
 A.rankCopy = () => {
   const g = S.g, cat = catById(g.cat);
   copyText(`Blind Rank: ${cat ? cat.name + ' (' + cat.rank + ')' : ''}\n` + g.slots.map((it, s) => `${s + 1}. ${g.items[it]}`).join('\n'), 'Ranking copied');
@@ -964,6 +1130,7 @@ A.headStart = () => {
   stopTimers();
   S.g = { mode: 'head', cats: ids, time: cfg.time, names: S.players.slice(), pi: 0, rounds: 0, scores: {}, deck: [], di: 0, word: null, res: [], phase: 'ready', tilt: false, lock: true, endAt: 0, cur: null, lastName: null };
   S.mode = 'head'; go('game');
+  SFX.shuffle(); buzz('deal');
 };
 function turnHint() {
   if (window.innerWidth > window.innerHeight) return '';
@@ -1020,7 +1187,9 @@ function bindStage() {
   w.addEventListener('pointerdown', e => {
     const z = e.target.closest('.hd-zone');
     if (!z) return;
-    e.preventDefault(); audioUnlock();
+    // Touches keep their click: on iPhones that click flips the zone's hidden switch, which is the only way to buzz.
+    if (e.pointerType !== 'touch') e.preventDefault();
+    audioUnlock();
     headAnswer(z.dataset.z === 'ok');
   });
   layoutStage();
@@ -1047,7 +1216,7 @@ function onTilt(e) {
   if (f < -0.6) { T.armed = false; headAnswer(true); }
   else if (f > 0.6) { T.armed = false; headAnswer(false); }
 }
-A.hdFlip = () => { S.cfg.head.rot = S.cfg.head.rot > 0 ? -1 : 1; saveCfg(); render(); };
+A.hdFlip = () => { S.cfg.head.rot = S.cfg.head.rot > 0 ? -1 : 1; saveCfg(); render(); SFX.pop(); };
 A.hdGo = () => {
   const g = S.g;
   if (g.phase !== 'ready') return;
@@ -1058,22 +1227,23 @@ A.hdGo = () => {
   let n = 3;
   const step = () => {
     if (S.g !== g || g.phase !== 'count') return;
-    if (n > 0) { headSay(String(n)); SFX.count(); n--; T.cd = setTimeout(step, 800); }
-    else { SFX.go(); headPlay(); }
+    if (n > 0) { headSay(String(n)); SFX.count(); buzz('count'); n--; T.cd = setTimeout(step, 800); }
+    else { SFX.go(); buzz('go'); headPlay(); }
   };
   step();
 };
 function headPlay() {
   const g = S.g;
   g.phase = 'play'; g.endAt = Date.now() + g.time * 1000; g.lastSec = g.time;
-  headNext();
+  headNext(true);
   clearInterval(T.hd); T.hd = setInterval(headTick, 100); headTick();
 }
-function headNext() {
+function headNext(first) {
   const g = S.g;
   if (g.di >= g.deck.length) { g.deck = draw(g.cats); g.di = 0; }
   g.word = g.deck[g.di++]; g.lock = false;
   headSay(g.word.w);
+  if (!first) SFX.deal();
 }
 function headTick() {
   const g = S.g;
@@ -1082,7 +1252,8 @@ function headTick() {
   const bar = document.getElementById('hd-bar'), sec = document.getElementById('hd-sec');
   if (bar) bar.style.transform = `scaleX(${left / g.time})`;
   if (sec) sec.textContent = s;
-  if (s !== g.lastSec) { g.lastSec = s; if (s <= 5 && s > 0) SFX.tick(); }
+  // Ticks for the last 10 seconds, beeps for the last 5.
+  if (s !== g.lastSec) { g.lastSec = s; if (s > 0 && s <= 5) { SFX.beep(); buzz('warn'); } else if (s > 0 && s <= 10) SFX.tick(); }
   if (left <= 0) headEnd();
 }
 function headAnswer(ok) {
@@ -1092,15 +1263,14 @@ function headAnswer(ok) {
   const sc = document.getElementById('hd-score');
   if (sc) sc.textContent = g.res.filter(r => r.ok).length;
   headFlash(ok ? 'ok' : 'no', ok ? 'Got it!' : 'Pass');
-  if (ok) SFX.ok(); else SFX.pass();
-  haptic(ok ? 60 : 30);
+  if (ok) { SFX.ok(); buzz('ok'); } else { SFX.pass(); buzz('pass'); }
   clearTimeout(T.flash);
   T.flash = setTimeout(() => { if (S.g === g && g.phase === 'play') { headFlash(''); headNext(); } }, 700);
 }
 function headEnd() {
   const g = S.g;
   clearInterval(T.hd); clearTimeout(T.flash);
-  g.phase = 'end'; g.lock = true; SFX.buzz(); haptic(500);
+  g.phase = 'end'; g.lock = true; SFX.buzzer(); buzz('buzzer');
   headFlash('end', 'Time!');
   const ok = g.res.filter(r => r.ok).length, key = g.cur || 'Round ' + (g.rounds + 1);
   g.scores[key] = (g.scores[key] || 0) + ok; g.rounds++; g.lastName = g.cur;
@@ -1108,51 +1278,55 @@ function headEnd() {
   T.end = setTimeout(() => {
     if (S.g !== g) return;
     g.phase = 'results'; wake(false); render(); window.scrollTo(0, 0);
-    if (ok >= 5) confetti(50);
+    if (ok >= 8) { SFX.win(); confetti(50); } else if (ok >= 5) { SFX.great(); confetti(50); } else if (ok > 0) SFX.good(); else SFX.meh();
   }, 1400);
 }
-A.hdNext = () => { S.g.phase = 'ready'; render(); window.scrollTo(0, 0); };
+A.hdNext = () => { S.g.phase = 'ready'; render(); window.scrollTo(0, 0); SFX.whoosh(); };
 
 /* ---------- general actions ---------- */
 A.go = v => { if (v === 'cats' || v === 'home') S.edit = null; go(v); };
-A.setup = v => { stopTimers(); S.g = null; S.mode = v; go('setup'); };
-A.rules = v => { S.modal = { t: 'rules', m: v }; renderModal(); };
+A.setup = v => { stopTimers(); S.g = null; S.mode = v; go('setup'); SFX.open(); };
+A.rules = v => { S.modal = { t: 'rules', m: v }; renderModal(); SFX.open(); };
 A.closeModal = () => { S.modal = null; renderModal(); };
 A.sound = () => { S.sound = !S.sound; store.set('sound', S.sound); if (S.sound) { audioUnlock(); SFX.ok(); } render(); };
+A.vib = () => { S.buzz = !S.buzz; store.set('buzz', S.buzz); if (S.buzz) buzz('ok'); render(); };
 A.quit = () => { S.modal = { t: 'confirm', title: 'Quit this game?', text: 'You will go back to the setup screen.', yes: 'quitYes', yesLabel: 'Quit game' }; renderModal(); };
-A.quitYes = () => { stopTimers(); S.modal = null; S.g = null; S.screen = 'setup'; render(); window.scrollTo(0, 0); };
+A.quitYes = () => { stopTimers(); S.modal = null; S.g = null; S.screen = 'setup'; render(); window.scrollTo(0, 0); SFX.unpop(); };
 A.opt = v => {
   const i = v.indexOf(':'), path = v.slice(0, i), raw = v.slice(i + 1), parts = path.split('.');
   S.cfg[parts[0]][parts[1]] = raw === 'true' ? true : raw === 'false' ? false : (raw !== '' && !isNaN(raw) ? Number(raw) : raw);
-  saveCfg(); render();
+  saveCfg(); render(); SFX.pop(); buzz('pop');
 };
 A.catPick = v => {
   const i = v.indexOf(':'), mode = v.slice(0, i), id = v.slice(i + 1), cfg = S.cfg[mode];
-  if (Array.isArray(cfg.cats)) { const k = cfg.cats.indexOf(id); if (k >= 0) cfg.cats.splice(k, 1); else cfg.cats.push(id); }
+  let on = true;
+  if (Array.isArray(cfg.cats)) { const k = cfg.cats.indexOf(id); if (k >= 0) { cfg.cats.splice(k, 1); on = false; } else cfg.cats.push(id); }
   else cfg.cat = id;
   saveCfg(); render();
+  if (on) { SFX.pop(); buzz('pop'); } else SFX.unpop();
 };
-A.catMix = mode => { S.cfg[mode].cats = []; saveCfg(); render(); };
+A.catMix = mode => { S.cfg[mode].cats = []; saveCfg(); render(); SFX.pop(); buzz('pop'); };
 A.catRandom = v => {
   const parts = v.split(':'), mode = parts[0], cats = catsFor(parts[1]).filter(c => c.id !== S.cfg[mode].cat);
   if (!cats.length) return;
   const c = L.pick(cats); S.cfg[mode].cat = c.id; S.find['find-' + mode] = ''; saveCfg(); render(); toast(c.emoji + ' ' + c.name);
+  SFX.deal(); buzz('deal');
 };
 A.addPlayer = () => {
   const inp = document.getElementById('pl-new');
   if (!inp) return;
   const base = inp.value.trim().replace(/\s+/g, ' ').slice(0, 16);
   if (!base) return;
-  if (S.players.length >= 20) { toast('20 players max'); return; }
+  if (S.players.length >= 20) { toast('20 players max'); SFX.error(); buzz('error'); return; }
   let name = base, k = 2;
   while (S.players.some(p => p.toLowerCase() === name.toLowerCase())) name = base.slice(0, 13) + ' ' + k++;
-  S.players.push(name); savePlayers(); S.focus = 'pl-new'; render();
+  S.players.push(name); savePlayers(); S.focus = 'pl-new'; render(); SFX.pop(); buzz('pop');
 };
-A.delPlayer = v => { S.players.splice(+v, 1); savePlayers(); render(); };
-A.shufflePlayers = () => { S.players = L.shuffle(S.players); savePlayers(); render(); toast('Order shuffled'); };
+A.delPlayer = v => { S.players.splice(+v, 1); savePlayers(); render(); SFX.unpop(); };
+A.shufflePlayers = () => { S.players = L.shuffle(S.players); savePlayers(); render(); toast('Order shuffled'); SFX.shuffle(); buzz('deal'); };
 A.clearPlayers = () => { S.modal = { t: 'confirm', title: 'Remove every player?', text: '', yes: 'clearYes', yesLabel: 'Remove all' }; renderModal(); };
-A.clearYes = () => { S.players = []; savePlayers(); S.modal = null; render(); };
-A.quickPlayers = v => { S.players = Array.from({ length: +v }, (_, i) => 'Player ' + (i + 1)); savePlayers(); render(); };
+A.clearYes = () => { S.players = []; savePlayers(); S.modal = null; render(); SFX.unpop(); };
+A.quickPlayers = v => { S.players = Array.from({ length: +v }, (_, i) => 'Player ' + (i + 1)); savePlayers(); render(); SFX.pop(); buzz('pop'); };
 A.catView = v => { S.modal = { t: 'cat', id: v }; renderModal(); };
 A.catNew = () => { S.edit = { id: null, name: '', emoji: '', text: '' }; go('catEdit'); };
 A.catEdit = v => { const c = S.custom.find(x => x.id === v); if (!c) return; S.edit = { id: c.id, name: c.name, emoji: c.emoji || '', text: cardsText(c) }; go('catEdit'); };
@@ -1160,22 +1334,22 @@ A.catSave = () => {
   const e = S.edit;
   if (!e) return;
   const name = e.name.trim().slice(0, 32), cards = L.parseCards(e.text), items = cards.items, hints = cards.hints, emoji = e.emoji.trim().slice(0, 8) || '⭐';
-  if (!name) { toast('Give it a name first'); return; }
-  if (items.length < 2) { toast('Add at least 2 cards'); return; }
+  if (!name) { toast('Give it a name first'); SFX.error(); buzz('error'); return; }
+  if (items.length < 2) { toast('Add at least 2 cards'); SFX.error(); buzz('error'); return; }
   const c = e.id && S.custom.find(x => x.id === e.id);
   if (c) Object.assign(c, { name, emoji, items, hints });
   else S.custom.unshift({ id: 'c' + Date.now().toString(36), name, emoji, items, hints });
-  store.set('custom', S.custom); S.edit = null; go('cats'); toast('Saved. It shows up in every game now');
+  store.set('custom', S.custom); S.edit = null; go('cats'); toast('Saved. It shows up in every game now'); SFX.good(); buzz('ok');
 };
 A.catDel = () => { S.modal = { t: 'confirm', title: 'Delete this category?', text: 'Its cards will be gone from this device.', yes: 'catDelYes', yesLabel: 'Delete' }; renderModal(); };
-A.catDelYes = () => { const e = S.edit; S.custom = S.custom.filter(c => !e || c.id !== e.id); store.set('custom', S.custom); S.modal = null; S.edit = null; go('cats'); toast('Deleted'); };
+A.catDelYes = () => { const e = S.edit; S.custom = S.custom.filter(c => !e || c.id !== e.id); store.set('custom', S.custom); S.modal = null; S.edit = null; go('cats'); toast('Deleted'); SFX.unpop(); };
 A.backup = () => copyText(JSON.stringify({ app: 'free-for-all', v: 1, players: S.players, custom: S.custom }), 'Backup copied. Paste it somewhere safe');
 A.restore = () => { S.modal = { t: 'restore' }; renderModal(); };
 A.doRestore = () => {
   const ta = document.getElementById('rs-text');
   let d = null;
   try { d = JSON.parse(ta ? ta.value : ''); } catch (e) { d = null; }
-  if (!d || d.app !== 'free-for-all') { toast("That doesn't look like a Free For All backup"); return; }
+  if (!d || d.app !== 'free-for-all') { toast("That doesn't look like a Free For All backup"); SFX.error(); buzz('error'); return; }
   let added = 0;
   (Array.isArray(d.custom) ? d.custom : []).forEach(c => {
     if (!c || typeof c.name !== 'string' || !Array.isArray(c.items)) return;
@@ -1194,10 +1368,10 @@ A.doRestore = () => {
     if (n && S.players.length < 20 && !S.players.some(x => x.toLowerCase() === n.toLowerCase())) S.players.push(n);
   });
   store.set('custom', S.custom); savePlayers(); S.modal = null; render();
-  toast(`Restored ${plural(added, 'category', 'categories')}`);
+  toast(`Restored ${plural(added, 'category', 'categories')}`); SFX.good(); buzz('ok');
 };
 A.forget = () => { S.modal = { t: 'confirm', title: 'Reset seen cards?', text: 'Cards you already played can come up again right away.', yes: 'forgetYes', yesLabel: 'Reset' }; renderModal(); };
-A.forgetYes = () => { S.used = {}; store.set('used', S.used); S.modal = null; renderModal(); toast('Every card is fresh again'); };
+A.forgetYes = () => { S.used = {}; store.set('used', S.used); S.modal = null; renderModal(); toast('Every card is fresh again'); SFX.shuffle(); };
 
 Object.assign(BIND, {
   ceName: v => { if (S.edit) S.edit.name = v; },
@@ -1236,14 +1410,27 @@ function renderModal() {
 }
 
 /* ---------- events ---------- */
+// Every tap gets a soft click and a light buzz, unless its action made a sound or buzz of its own.
+function withFeedback(f) {
+  audioUnlock();
+  FX.heard = FX.felt = false;
+  f();
+  if (!FX.heard) SFX.tap();
+  if (!FX.felt) buzz('tap');
+}
 document.addEventListener('click', e => {
-  const t = e.target.closest('[data-a]');
+  const el = e.target;
+  // On iPhones a tap lands on a button's haptic label, which passes a second click to its hidden switch: skip that echo.
+  if (el.matches && el.matches('[data-hx] input')) return;
+  const t = el.closest('[data-a]');
   if (!t || t.disabled) return;
   const f = A[t.dataset.a];
   if (!f) return;
-  e.preventDefault(); audioUnlock(); f(t.dataset.v, t, e);
+  // The haptic label's own click must go through: flipping its switch is what makes the phone tick.
+  if (!el.hasAttribute('data-hx')) e.preventDefault();
+  withFeedback(() => f(t.dataset.v, t, e));
 });
-document.addEventListener('submit', e => { e.preventDefault(); audioUnlock(); const f = A[e.target.dataset.submit]; if (f) f(e.target); });
+document.addEventListener('submit', e => { e.preventDefault(); const f = A[e.target.dataset.submit]; if (f) withFeedback(() => f(e.target)); });
 document.addEventListener('input', e => {
   const t = e.target;
   if (t.dataset.bind && BIND[t.dataset.bind]) BIND[t.dataset.bind](t.value, t);
@@ -1272,7 +1459,7 @@ window.addEventListener('resize', () => {
 function snapshot() {
   const g = S.g ? JSON.parse(JSON.stringify(S.g)) : null;
   if (g && g.mode === 'head' && ['count', 'play', 'end'].indexOf(g.phase) >= 0) g.phase = 'ready';
-  if (g && g.mode === 'imp') g.run = false;
+  if (g && g.mode === 'imp') { g.run = false; if (g.phase === 'drum') g.phase = 'reveal'; }
   return { v: 1, screen: S.screen, mode: S.mode, g, edit: S.edit, players: S.players, custom: S.custom, cfg: S.cfg, sound: S.sound };
 }
 function start(data) {
@@ -1283,6 +1470,7 @@ function start(data) {
     if (d.cfg && !store.get('cfg', null)) for (const k in DEF) S.cfg[k] = Object.assign({}, DEF[k], d.cfg[k] || {});
     if (V[d.screen]) { S.screen = d.screen; S.mode = d.mode; S.g = d.g || null; S.edit = d.edit || null; }
     if (S.g && S.g.mode === 'imp' && (S.g.phase === 'pass' || S.g.phase === 'card')) { S.g.phase = S.g.peek ? 'peekcard' : 'deal'; S.g.seen = false; }
+    if (S.g && S.g.mode === 'imp' && S.g.phase === 'drum') S.g.phase = 'reveal';
     if (S.g && S.g.mode === 'vibe') { if (!Array.isArray(S.g.hist)) S.g.hist = []; if (!Array.isArray(S.g.players)) { S.g.players = []; S.g.rosters = [[], []]; } }
     if (S.screen === 'game' && (!S.g || !GAME[S.g.mode])) S.screen = 'home';
     if ((S.screen === 'setup' || S.screen === 'game') && !MODES[S.mode]) S.screen = 'home';
@@ -1290,6 +1478,7 @@ function start(data) {
   }
   render();
 }
+hxInit();
 const hot = window.claude && window.claude.hot;
 try { if (hot && hot.snapshot) hot.snapshot(snapshot); } catch (e) { /* no live updates here */ }
 if (hot && hot.ready) hot.ready(start); else start((hot && hot.data) || {});

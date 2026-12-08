@@ -422,7 +422,19 @@ button.slot .st{font-weight:700;opacity:.85}
 #fx{position:fixed;inset:0;z-index:90;pointer-events:none;overflow:hidden}
 #fx i{position:absolute;top:-18px;width:10px;height:15px;border-radius:2px;animation:fall var(--d) cubic-bezier(.25,.6,.5,1) forwards}
 @keyframes fall{to{transform:translate(var(--dx),110vh) rotate(var(--r))}}
-@media(prefers-reduced-motion:reduce){.pop,.slot.just,.sheet.anim,.flip.deal,.scale.reveal .zone,.scale.reveal .zn,.dial.reveal .wz{animation:none}#fx{display:none}.deck,.btn,.flip-in{transition:none}}
+/* iPhone haptics: a see-through label over each button holds a hidden switch, and Safari ticks when a tap flips it */
+[data-hx]{position:absolute;inset:0;z-index:5;display:block;margin:0;padding:0;border-radius:inherit;cursor:inherit;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+[data-hx] input{position:absolute;width:1px;height:1px;margin:0;visibility:hidden}
+:disabled>[data-hx]{display:none}
+/* Imposter: drumroll before the verdict */
+.drum{display:flex;justify-content:center;gap:14px;margin:26px 0 6px}
+.drum i{width:20px;height:20px;border-radius:50%;background:var(--c);border:3px solid var(--ink);animation:drumdot .42s ease-in-out infinite alternate}
+.drum i:nth-child(2){animation-delay:.14s}.drum i:nth-child(3){animation-delay:.28s}
+@keyframes drumdot{to{transform:translateY(-16px)}}
+/* Vibe Check: the target and score wait for the drumroll */
+.suspense .dial.reveal .wz{animation-delay:.85s}
+.suspense .vb-result,.suspense .vb-board{animation:pop .3s .9s cubic-bezier(.2,1.5,.5,1) both}
+@media(prefers-reduced-motion:reduce){.pop,.slot.just,.sheet.anim,.flip.deal,.scale.reveal .zone,.scale.reveal .zn,.dial.reveal .wz,.suspense .vb-result,.suspense .vb-board,.drum i{animation:none}#fx{display:none}.deck,.btn,.flip-in{transition:none}}
 </style>
 </head>
 <body>
