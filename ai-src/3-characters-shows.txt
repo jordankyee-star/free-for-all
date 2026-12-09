@@ -1,0 +1,651 @@
+## rank characters
+Darth Vader
+Harry Potter
+Shrek
+SpongeBob
+Homer Simpson
+Mickey Mouse
+Yoda
+Jack Sparrow
+Woody
+Buzz Lightyear
+Gandalf
+Walter White
+Mario
+Hermione Granger
+Michael Scott
+Indiana Jones
+Sherlock Holmes
+James Bond
+Luke Skywalker
+Han Solo
+Baby Yoda
+Stitch
+Bugs Bunny
+Snoopy
+Kermit the Frog
+Patrick Star
+Rick Sanchez
+Dwight Schrute
+Eleven
+Wednesday Addams
+Dumbledore
+Simba
+Donkey
+Scooby-Doo
+Winnie the Pooh
+Elsa
+Olaf
+Gru
+Dory
+Mike Wazowski
+Sully
+Po the Panda
+Maui
+Lightning McQueen
+WALL-E
+Chewbacca
+R2-D2
+Princess Leia
+The Mandalorian
+Spock
+Willy Wonka
+The Grinch
+Forrest Gump
+Rocky Balboa
+The Terminator
+Ted Lasso
+Jesse Pinkman
+Jon Snow
+Daenerys Targaryen
+Katniss Everdeen
+Ron Weasley
+Hagrid
+Voldemort
+Gollum
+Frodo
+Kratos
+Master Chief
+Lara Croft
+Sonic
+Luigi
+Pac-Man
+Steve from Minecraft
+Bowser
+Princess Peach
+Ash Ketchum
+Bart Simpson
+Lisa Simpson
+Marge Simpson
+Peter Griffin
+Stewie Griffin
+Bluey
+Garfield
+Charlie Brown
+Jack Skellington
+Beetlejuice
+Kevin McCallister
+Buddy the Elf
+Ferris Bueller
+Mr. Bean
+Ace Ventura
+Austin Powers
+Napoleon Dynamite
+Sheldon Cooper
+Joey Tribbiani
+Ross Geller
+Rachel Green
+Captain Kirk
+Mary Poppins
+Paddington Bear
+Moana
+Rapunzel
+Ariel
+Cinderella
+Pinocchio
+Nemo
+Mater
+Elmo
+Cookie Monster
+Big Bird
+Miss Piggy
+Tweety
+Daffy Duck
+Road Runner
+Pink Panther
+Popeye
+Fred Flintstone
+George Jetson
+Dracula
+Ghostface
+Freddy Krueger
+Pennywise
+Chucky
+Barbie
+Ken
+Hannah Montana
+Edward Cullen
+Peppa Pig
+Dora the Explorer
+Thomas the Tank Engine
+Bob the Builder
+Barney the Dinosaur
+
+## draft characters
+The Terminator
+Kratos
+Master Chief
+Gandalf
+Dumbledore
+Yoda
+Darth Vader
+Eleven
+The Mandalorian
+Voldemort
+James Bond
+Hermione Granger
+Katniss Everdeen
+Lara Croft
+Rocky Balboa
+Indiana Jones
+Jack Sparrow
+Sherlock Holmes
+Jon Snow
+Daenerys Targaryen
+Rick Sanchez
+Wednesday Addams
+Kevin McCallister
+Walter White
+Luke Skywalker
+Han Solo
+Chewbacca
+Stitch
+Maui
+Freddy Krueger
+Pennywise
+Dracula
+Edward Cullen
+Ghostface
+Chucky
+Beetlejuice
+Jack Skellington
+Harry Potter
+Bugs Bunny
+Luigi
+Scooby-Doo
+Steve from Minecraft
+Baby Yoda
+Spock
+Captain Kirk
+Shrek
+Hagrid
+Gru
+Pac-Man
+Elsa
+Mario
+Sonic
+Bowser
+Dwight Schrute
+Jesse Pinkman
+Ron Weasley
+Sully
+Po the Panda
+Mary Poppins
+Ash Ketchum
+Princess Leia
+R2-D2
+WALL-E
+Gollum
+Frodo
+Popeye
+Ace Ventura
+The Grinch
+Willy Wonka
+Road Runner
+Rapunzel
+Moana
+Buddy the Elf
+Sheldon Cooper
+Forrest Gump
+Ted Lasso
+Woody
+Buzz Lightyear
+Mickey Mouse
+Mike Wazowski
+Lightning McQueen
+Mater
+Donkey
+Austin Powers
+Mr. Bean
+Ferris Bueller
+Peter Griffin
+Stewie Griffin
+Homer Simpson
+Bart Simpson
+Lisa Simpson
+Marge Simpson
+Simba
+Olaf
+Hannah Montana
+Joey Tribbiani
+Ross Geller
+Rachel Green
+Michael Scott
+Napoleon Dynamite
+Charlie Brown
+Garfield
+Snoopy
+Fred Flintstone
+George Jetson
+Daffy Duck
+Tweety
+Pink Panther
+Ariel
+Cinderella
+Pinocchio
+Princess Peach
+Barbie
+Ken
+Paddington Bear
+Winnie the Pooh
+Kermit the Frog
+Miss Piggy
+Big Bird
+Cookie Monster
+Elmo
+Dory
+Nemo
+SpongeBob
+Patrick Star
+Bluey
+Dora the Explorer
+Bob the Builder
+Thomas the Tank Engine
+Peppa Pig
+Barney the Dinosaur
+
+## rank tv
+Breaking Bad
+The Office
+Friends
+Game of Thrones
+The Sopranos
+Stranger Things
+Avatar: The Last Airbender
+The Simpsons
+SpongeBob SquarePants
+Arcane
+Better Call Saul
+Succession
+The Last of Us
+Parks and Recreation
+Seinfeld
+Brooklyn Nine-Nine
+The Bear
+Severance
+Gravity Falls
+Squid Game
+Ted Lasso
+Modern Family
+Phineas and Ferb
+Bluey
+Rick and Morty
+Peaky Blinders
+The Boys
+How I Met Your Mother
+Abbott Elementary
+Adventure Time
+The Fresh Prince of Bel-Air
+Sherlock
+The Crown
+Money Heist
+Wednesday
+The Mandalorian
+Lost
+Ozark
+Gilmore Girls
+South Park
+Family Guy
+Cobra Kai
+Prison Break
+Supernatural
+Doctor Who
+House of the Dragon
+The Walking Dead
+Only Murders in the Building
+Yellowstone
+Bridgerton
+Euphoria
+That '70s Show
+The Big Bang Theory
+Grey's Anatomy
+Saturday Night Live
+The Great British Bake Off
+Survivor
+Jeopardy!
+Shark Tank
+Outer Banks
+The Witcher
+Kim Possible
+Dexter's Laboratory
+The Powerpuff Girls
+Hey Arnold!
+The Fairly OddParents
+Rugrats
+Scooby-Doo, Where Are You!
+Full House
+Saved by the Bell
+iCarly
+Victorious
+Hannah Montana
+Glee
+The Vampire Diaries
+Gossip Girl
+Pretty Little Liars
+Ginny & Georgia
+Hell's Kitchen
+MasterChef
+The Amazing Race
+Wheel of Fortune
+Sesame Street
+Arthur
+Blue's Clues
+Teen Titans Go!
+Love Island
+Love Is Blind
+The Voice
+America's Got Talent
+American Idol
+Dancing with the Stars
+Big Brother
+The Bachelor
+Riverdale
+Keeping Up with the Kardashians
+Jersey Shore
+Peppa Pig
+Paw Patrol
+Cocomelon
+
+## rank anime
+Fullmetal Alchemist
+Attack on Titan
+Hunter x Hunter
+One Piece
+Death Note
+Steins;Gate
+Cowboy Bebop
+Frieren
+Vinland Saga
+Spirited Away
+Your Name
+Jujutsu Kaisen
+Demon Slayer
+Naruto
+Dragon Ball Z
+Code Geass
+Mob Psycho 100
+One Punch Man
+Neon Genesis Evangelion
+Haikyu!!
+Gintama
+Monster
+Berserk
+Princess Mononoke
+Chainsaw Man
+Spy x Family
+My Hero Academia
+JoJo's Bizarre Adventure
+Bleach
+A Silent Voice
+Howl's Moving Castle
+Akira
+Cyberpunk: Edgerunners
+Dandadan
+Solo Leveling
+Made in Abyss
+Samurai Champloo
+Ghost in the Shell
+Pokémon
+Bocchi the Rock!
+Oshi no Ko
+The Apothecary Diaries
+Delicious in Dungeon
+Slam Dunk
+Erased
+Parasyte
+Toradora!
+Fruits Basket
+Dr. Stone
+The Promised Neverland
+Blue Lock
+Assassination Classroom
+Sailor Moon
+Re:Zero
+Mushoku Tensei
+Kuroko's Basketball
+Great Teacher Onizuka
+Trigun
+Devilman Crybaby
+Tokyo Ghoul
+Black Clover
+Fairy Tail
+Konosuba
+Kill la Kill
+Kaiju No. 8
+Sakamoto Days
+Hell's Paradise
+Fire Force
+Dragon Ball Super
+Yu-Gi-Oh!
+Digimon
+Mobile Suit Gundam
+Ranma ½
+Inuyasha
+Hellsing
+That Time I Got Reincarnated as a Slime
+Food Wars!
+Bungo Stray Dogs
+Noragami
+Overlord
+Classroom of the Elite
+Ouran High School Host Club
+Black Butler
+Tokyo Revengers
+Wind Breaker
+Sword Art Online
+Beyblade
+Boruto
+
+## rank animechars
+Monkey D. Luffy
+Goku
+Satoru Gojo
+Levi Ackerman
+Naruto Uzumaki
+Itachi Uchiha
+Kakashi Hatake
+Light Yagami
+L
+Spike Spiegel
+Edward Elric
+Killua Zoldyck
+Vegeta
+Roronoa Zoro
+Saitama
+Eren Yeager
+Tanjiro Kamado
+Lelouch
+Sasuke Uchiha
+Gon Freecss
+Frieren
+Pikachu
+Anya Forger
+Ryomen Sukuna
+Guts
+All Might
+Rengoku
+Shanks
+Madara Uchiha
+Jiraiya
+Mikasa Ackerman
+Denji
+Power
+Makima
+Sanji
+Nezuko Kamado
+Yor Forger
+Loid Forger
+Jotaro Kujo
+Dio Brando
+Hisoka
+Gohan
+Piccolo
+Frieza
+Sung Jinwoo
+Izuku Midoriya
+Katsuki Bakugo
+Shoto Todoroki
+Ichigo Kurosaki
+Aizen
+Ken Kaneki
+Reigen
+Mob
+Erwin Smith
+Hange Zoe
+Armin Arlert
+Nami
+Gaara
+Hinata Hyuga
+Zenitsu
+Inosuke
+Yuji Itadori
+Megumi Fushiguro
+Toji Fushiguro
+Nanami Kento
+Totoro
+Ryuk
+Alphonse Elric
+Genos
+Senku
+Vash the Stampede
+Okarun
+Momo Ayase
+Bocchi
+Marin Kitagawa
+Ai Hoshino
+Rimuru
+Isagi Yoichi
+Shoyo Hinata
+Tobio Kageyama
+Kafka Hibino
+Natsu Dragneel
+Asta
+Megumin
+Rem
+Zero Two
+Sesshomaru
+Inuyasha
+Yugi Muto
+Rukia
+Sailor Moon
+Ash Ketchum
+Kirito
+Sakura Haruno
+Shinji Ikari
+
+## draft animechars
+Saitama
+Goku
+Satoru Gojo
+Ryomen Sukuna
+Madara Uchiha
+Vegeta
+Rimuru
+Aizen
+Naruto Uzumaki
+Sasuke Uchiha
+Frieza
+Monkey D. Luffy
+Mob
+Sung Jinwoo
+Frieren
+Shanks
+Gohan
+Itachi Uchiha
+Dio Brando
+Jotaro Kujo
+Ichigo Kurosaki
+Toji Fushiguro
+All Might
+Roronoa Zoro
+Levi Ackerman
+Eren Yeager
+Kakashi Hatake
+Piccolo
+Hisoka
+Killua Zoldyck
+Gon Freecss
+Sesshomaru
+Guts
+Makima
+Yor Forger
+Jiraiya
+Rengoku
+Mikasa Ackerman
+Izuku Midoriya
+Katsuki Bakugo
+Shoto Todoroki
+Natsu Dragneel
+Asta
+Gaara
+Yuji Itadori
+Megumi Fushiguro
+Nanami Kento
+Tanjiro Kamado
+Inosuke
+Zenitsu
+Nezuko Kamado
+Denji
+Edward Elric
+Vash the Stampede
+Kafka Hibino
+Genos
+Sanji
+Megumin
+Ken Kaneki
+Kirito
+Inuyasha
+Sailor Moon
+Power
+Momo Ayase
+Okarun
+Alphonse Elric
+Loid Forger
+Rukia
+Hinata Hyuga
+Zero Two
+Rem
+Ryuk
+Lelouch
+Light Yagami
+Spike Spiegel
+Erwin Smith
+Hange Zoe
+Pikachu
+Ash Ketchum
+Sakura Haruno
+Yugi Muto
+L
+Armin Arlert
+Senku
+Nami
+Reigen
+Isagi Yoichi
+Shoyo Hinata
+Tobio Kageyama
+Anya Forger
+Totoro
+Shinji Ikari
+Marin Kitagawa
+Ai Hoshino
+Bocchi

@@ -1,0 +1,723 @@
+## rank vehicles
+Spaceship
+Batmobile
+Fighter jet
+Rocket
+Private jet
+Race car
+Helicopter
+Magic carpet
+Flying saucer
+Submarine
+Yacht
+Speedboat
+Motorcycle
+Hoverboard
+Monster truck
+Jet ski
+Hovercraft
+Bullet train
+Tank
+Broomstick
+Pirate ship
+Hot air balloon
+Cybertruck
+Dirt bike
+Snowmobile
+Dune buggy
+ATV
+Go-kart
+Limousine
+Lowrider
+Party bus
+Sailboat
+Cruise ship
+Fire truck
+Zamboni
+Airplane
+Car
+Pickup truck
+Skateboard
+Electric scooter
+Surfboard
+Paddleboard
+Gondola
+Cable car
+Blimp
+Police car
+Ice cream truck
+Food truck
+Train
+Double-decker bus
+RV
+Horse and carriage
+Stagecoach
+Sled
+Roller skates
+Segway
+Kayak
+Canoe
+Tuk-tuk
+Rickshaw
+Bicycle
+Scooter
+Unicycle
+Golf cart
+Bulldozer
+Crane
+Tractor
+Ambulance
+Taxi
+Subway
+Tow truck
+Snowplow
+Cement mixer
+Forklift
+Steamroller
+Garbage truck
+Bus
+School bus
+Minivan
+Tricycle
+Shopping cart
+
+## draft vehicles
+Helicopter
+Private jet
+Motorcycle
+Speedboat
+Race car
+Batmobile
+Spaceship
+Flying saucer
+Fighter jet
+Submarine
+Dirt bike
+Hovercraft
+Jet ski
+Magic carpet
+Broomstick
+Rocket
+Tank
+Cybertruck
+ATV
+Dune buggy
+Snowmobile
+Monster truck
+Pickup truck
+Car
+Taxi
+Police car
+Ambulance
+Ice cream truck
+Food truck
+Electric scooter
+Hoverboard
+Yacht
+Bullet train
+Subway
+Train
+Airplane
+Limousine
+Lowrider
+Minivan
+Fire truck
+Garbage truck
+Tow truck
+Bicycle
+Skateboard
+Scooter
+Go-kart
+Party bus
+Bus
+School bus
+Double-decker bus
+RV
+Hot air balloon
+Blimp
+Sailboat
+Pirate ship
+Cruise ship
+Kayak
+Canoe
+Paddleboard
+Surfboard
+Roller skates
+Segway
+Golf cart
+Tuk-tuk
+Rickshaw
+Horse and carriage
+Stagecoach
+Sled
+Cable car
+Gondola
+Zamboni
+Tractor
+Forklift
+Bulldozer
+Crane
+Cement mixer
+Snowplow
+Steamroller
+Unicycle
+Tricycle
+Shopping cart
+
+## rank cars
+Porsche
+Ferrari
+Lamborghini
+Bugatti
+McLaren
+Koenigsegg
+Pagani
+Rolls-Royce
+Aston Martin
+Bentley
+Tesla
+Toyota
+BMW
+Mercedes-Benz
+Audi
+Lexus
+Honda
+Land Rover
+Rivian
+Lucid
+Ford
+Jeep
+Subaru
+Mazda
+Maserati
+Lotus
+Jaguar
+Chevrolet
+Dodge
+Cadillac
+Genesis
+Volvo
+Hyundai
+Kia
+Volkswagen
+Polestar
+Ram
+GMC
+Acura
+DeLorean
+Alfa Romeo
+Hummer
+Mini
+BYD
+Nissan
+Infiniti
+Lincoln
+Pontiac
+Buick
+Chrysler
+Mitsubishi
+Peugeot
+Renault
+Citroën
+Suzuki
+Fiat
+
+## rank space
+Black hole
+Saturn's rings
+Supernova
+Wormhole
+Galaxy
+Nebula
+Big Bang
+Milky Way
+Saturn
+Moon landing
+Solar eclipse
+Jupiter
+Mars
+Millennium Falcon
+Death Star
+USS Enterprise
+Meteor shower
+Shooting star
+Comet
+Halley's Comet
+Starship
+Space station
+Astronaut
+Rocket
+Neil Armstrong
+Mars rover
+Hubble Space Telescope
+Exoplanet
+Earth
+Sun
+Moon
+Zero gravity
+Red giant
+Solar flare
+SpaceX
+NASA
+Alien
+UFO
+Space shuttle
+Spacesuit
+Buzz Aldrin
+Sally Ride
+Laika the space dog
+Neptune
+Uranus
+Venus
+Mercury
+Pluto
+Dwarf planet
+Asteroid
+Meteor
+Asteroid belt
+Constellation
+Big Dipper
+Lunar module
+Mission control
+Launch pad
+Telescope
+Satellite
+Moon rock
+Space food
+Space tourist
+Light-year
+Gravity
+Crater
+Orbit
+Planetarium
+Area 51
+Alien abduction
+Crop circle
+
+## rank christmas
+Christmas morning
+Presents
+Christmas tree
+Santa Claus
+Christmas lights
+Hot cocoa
+Cookies for Santa
+Home Alone
+Christmas Eve
+Christmas dinner
+Snowball fight
+Gingerbread house
+Stocking
+All I Want for Christmas Is You
+Sledding
+Christmas movie marathon
+Rudolph
+Reindeer
+Snowman
+The Polar Express
+Elf
+Candy cane
+Sugar cookies
+Peppermint bark
+Christmas light show
+Ice skating
+Rockefeller Center tree
+Ornament
+Stocking stuffer
+Advent calendar
+The Grinch
+Frosty the Snowman
+A Charlie Brown Christmas
+A Christmas Story
+The Nightmare Before Christmas
+Gingerbread man
+Snow globe
+Snowflake
+Sleigh
+Santa's workshop
+North Pole
+Secret Santa
+White Elephant
+Jingle Bell Rock
+Feliz Navidad
+Christmas carols
+Carolers
+Jingle bells
+Wreath
+Tree topper
+Tinsel
+Mistletoe
+Holly
+Poinsettia
+Eggnog
+Ugly sweater
+Mrs. Claus
+Elf on the Shelf
+Nutcracker
+Wrapping paper
+Christmas card
+Gift card
+Mittens
+Yule log
+Chimney
+Angel
+Nativity scene
+Hanukkah
+Menorah
+Dreidel
+Kwanzaa
+New Year's Eve
+Mall Santa
+Scrooge
+Naughty list
+Krampus
+Fruitcake
+
+## rank spooky
+Possession
+Exorcism
+Demon
+Pennywise
+Annabelle
+Slender Man
+Freddy Krueger
+Michael Myers
+Jason Voorhees
+Ghostface
+Chucky
+Abandoned asylum
+Haunted doll
+Creepy twins
+Bloody Mary
+Poltergeist
+Ouija board
+Séance
+Haunted mirror
+Grim Reaper
+Creepy clown
+Headless Horseman
+Monster under the bed
+Basement
+Attic
+Witching hour
+Haunted house
+Ghost
+Zombie
+Werewolf
+Vampire
+Dracula
+Banshee
+Ghoul
+Chainsaw
+Freddy Fazbear
+Mad scientist
+Swamp monster
+Graveyard
+Coffin
+Skeleton
+Mummy
+Witch
+Frankenstein
+Creaky door
+Blood moon
+Black candle
+Spell book
+Crystal ball
+Ghost story
+Bigfoot
+Goblin
+Rat
+Spider web
+Tombstone
+Full moon
+Fog machine
+Bat
+Crow
+Black cat
+Scarecrow
+Corn maze
+Ghost hunter
+Cauldron
+Broomstick
+Wednesday Addams
+The Addams Family
+Beetlejuice
+Hocus Pocus
+Jack-o'-lantern
+Hayride
+Costume party
+Trick-or-treating
+Bobbing for apples
+Pumpkin
+Caramel apple
+Candy corn
+Casper the Friendly Ghost
+
+## rank duos
+Batman and Robin
+Peanut butter and jelly
+Mario and Luigi
+Woody and Buzz
+Timon and Pumbaa
+SpongeBob and Patrick
+Tom and Jerry
+Sherlock and Watson
+Frodo and Sam
+Shrek and Donkey
+Han Solo and Chewbacca
+Ash and Pikachu
+Milk and cookies
+Mac and cheese
+Phineas and Ferb
+Rick and Morty
+Lilo and Stitch
+Mike and Sulley
+Jim and Pam
+Scooby and Shaggy
+Calvin and Hobbes
+Wallace and Gromit
+Batman and the Joker
+Thor and Loki
+Key and Peele
+Jesse and Walter
+Venus and Serena
+Kobe and Shaq
+Chips and salsa
+Burger and fries
+Bacon and eggs
+Spaghetti and meatballs
+Salt and pepper
+Fred and George
+Mulan and Mushu
+Aladdin and Genie
+Mickey and Minnie
+Pinky and the Brain
+Bert and Ernie
+Marlin and Dory
+Drake and Josh
+Captain America and Bucky
+Mulder and Scully
+Ross and Rachel
+Beyoncé and Jay-Z
+Taylor Swift and Travis Kelce
+Rhett and Link
+Ben and Jerry
+Simon and Garfunkel
+Lewis and Clark
+Bill and Ted
+Wayne and Garth
+Romeo and Juliet
+Beauty and the Beast
+Lady and the Tramp
+Chip and Dale
+Bugs Bunny and Daffy Duck
+Zack and Cody
+Kenan and Kel
+Will and Grace
+Thelma and Louise
+Bonnie and Clyde
+Laurel and Hardy
+Abbott and Costello
+Penn and Teller
+Cheech and Chong
+Rocky and Bullwinkle
+Sonny and Cher
+Barbie and Ken
+Hansel and Gretel
+Jack and Jill
+Adam and Eve
+Sun and moon
+Yin and yang
+Thunder and lightning
+Lock and key
+Bow and arrow
+Rock and roll
+Bread and butter
+Pen and paper
+Toothbrush and toothpaste
+Socks and shoes
+Cats and dogs
+
+## rank history
+Albert Einstein
+Leonardo da Vinci
+Julius Caesar
+Alexander the Great
+Napoleon
+Abraham Lincoln
+Isaac Newton
+William Shakespeare
+Cleopatra
+Genghis Khan
+Martin Luther King Jr.
+Mahatma Gandhi
+Nelson Mandela
+George Washington
+Winston Churchill
+Mozart
+Beethoven
+Michelangelo
+Galileo
+Charles Darwin
+Marie Curie
+Nikola Tesla
+Joan of Arc
+Socrates
+Aristotle
+Plato
+Confucius
+King Tut
+Benjamin Franklin
+Thomas Edison
+Harriet Tubman
+Rosa Parks
+Neil Armstrong
+Amelia Earhart
+The Wright Brothers
+Queen Elizabeth I
+Henry VIII
+Queen Victoria
+Hannibal
+Spartacus
+Leonidas
+Attila the Hun
+Charlemagne
+Ramses II
+Nefertiti
+Catherine the Great
+Marco Polo
+Christopher Columbus
+Ferdinand Magellan
+Leif Erikson
+Pablo Picasso
+Vincent van Gogh
+Frida Kahlo
+Johann Sebastian Bach
+Steve Jobs
+Walt Disney
+Stephen Hawking
+Alan Turing
+Ada Lovelace
+Johannes Gutenberg
+Anne Frank
+Helen Keller
+Mother Teresa
+Frederick Douglass
+Malcolm X
+John F. Kennedy
+Theodore Roosevelt
+Thomas Jefferson
+Alexander Hamilton
+Barack Obama
+Queen Elizabeth II
+Princess Diana
+Marie Antoinette
+Sitting Bull
+Pocahontas
+Sacagawea
+Florence Nightingale
+Sigmund Freud
+Charles Dickens
+Mark Twain
+Jane Austen
+Edgar Allan Poe
+Harry Houdini
+Blackbeard
+Al Capone
+Billy the Kid
+Davy Crockett
+Daniel Boone
+Paul Revere
+Betsy Ross
+
+## draft history
+Leonardo da Vinci
+Albert Einstein
+Isaac Newton
+Benjamin Franklin
+Aristotle
+Stephen Hawking
+Thomas Jefferson
+Nikola Tesla
+Marie Curie
+Galileo
+Charles Darwin
+Ada Lovelace
+Alan Turing
+Socrates
+Plato
+Confucius
+Thomas Edison
+Sigmund Freud
+Mark Twain
+William Shakespeare
+Charles Dickens
+Jane Austen
+Edgar Allan Poe
+Barack Obama
+Theodore Roosevelt
+Winston Churchill
+Steve Jobs
+Johannes Gutenberg
+Alexander Hamilton
+Frederick Douglass
+Helen Keller
+Marco Polo
+Ferdinand Magellan
+Catherine the Great
+Queen Elizabeth I
+Cleopatra
+Julius Caesar
+Abraham Lincoln
+Napoleon
+Martin Luther King Jr.
+Mahatma Gandhi
+Nelson Mandela
+John F. Kennedy
+Malcolm X
+Anne Frank
+Walt Disney
+Mozart
+Beethoven
+Johann Sebastian Bach
+Michelangelo
+Pablo Picasso
+Vincent van Gogh
+Frida Kahlo
+Alexander the Great
+Hannibal
+Charlemagne
+George Washington
+Queen Victoria
+Queen Elizabeth II
+Florence Nightingale
+Neil Armstrong
+The Wright Brothers
+Amelia Earhart
+Christopher Columbus
+Leif Erikson
+Harriet Tubman
+Rosa Parks
+Mother Teresa
+Princess Diana
+Henry VIII
+Marie Antoinette
+Genghis Khan
+Leonidas
+Spartacus
+Ramses II
+Nefertiti
+King Tut
+Attila the Hun
+Sitting Bull
+Sacagawea
+Pocahontas
+Paul Revere
+Betsy Ross
+Harry Houdini
+Davy Crockett
+Daniel Boone
+Joan of Arc
+Blackbeard
+Al Capone
+Billy the Kid

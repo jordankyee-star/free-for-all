@@ -1,0 +1,777 @@
+## rank animals
+Dog
+Cat
+Rabbit
+Guinea pig
+Hamster
+Horse
+Parrot
+Goldfish
+Turtle
+Capybara
+Red panda
+Otter
+Ferret
+Chinchilla
+Hedgehog
+Axolotl
+Gecko
+Pig
+Duck
+Chicken
+Mouse
+Goat
+Sheep
+Donkey
+Llama
+Panda
+Koala
+Sloth
+Dolphin
+Penguin
+Seahorse
+Fox
+Iguana
+Chameleon
+Lemur
+Meerkat
+Cow
+Toucan
+Squirrel
+Raccoon
+Hummingbird
+Owl
+Pigeon
+Crow
+Butterfly
+Ladybug
+Snail
+Starfish
+Manatee
+Monkey
+Platypus
+Tarantula
+Snake
+Frog
+Peacock
+Flamingo
+Swan
+Goose
+Pufferfish
+Kangaroo
+Elephant
+Giraffe
+Deer
+Hawk
+Eagle
+Camel
+Zebra
+Seal
+Armadillo
+Narwhal
+Woodpecker
+Pelican
+Ostrich
+Beaver
+Porcupine
+Skunk
+Bee
+Bat
+Orangutan
+Tiger
+Lion
+Cheetah
+Leopard
+Wolf
+Gorilla
+Octopus
+Crab
+Lobster
+Walrus
+Bison
+Moose
+Blue whale
+Stingray
+Ant
+Spider
+Honey badger
+Polar bear
+Grizzly bear
+Hyena
+Rhino
+Hippo
+Jellyfish
+Scorpion
+Komodo dragon
+Alligator
+Crocodile
+Shark
+Mosquito
+
+## draft animals
+Elephant
+Grizzly bear
+Polar bear
+Tiger
+Rhino
+Hippo
+Lion
+Crocodile
+Gorilla
+Alligator
+Komodo dragon
+Shark
+Bison
+Moose
+Wolf
+Honey badger
+Leopard
+Hyena
+Cheetah
+Orangutan
+Blue whale
+Walrus
+Eagle
+Snake
+Scorpion
+Bee
+Mosquito
+Ant
+Octopus
+Stingray
+Jellyfish
+Kangaroo
+Hawk
+Camel
+Ostrich
+Horse
+Goose
+Porcupine
+Spider
+Tarantula
+Narwhal
+Dolphin
+Fox
+Zebra
+Giraffe
+Monkey
+Dog
+Skunk
+Pufferfish
+Crab
+Lobster
+Seal
+Bat
+Cow
+Goat
+Pig
+Raccoon
+Llama
+Crow
+Parrot
+Swan
+Deer
+Woodpecker
+Cat
+Owl
+Pelican
+Armadillo
+Iguana
+Chameleon
+Platypus
+Beaver
+Turtle
+Donkey
+Sheep
+Chicken
+Manatee
+Peacock
+Toucan
+Penguin
+Duck
+Otter
+Meerkat
+Lemur
+Capybara
+Red panda
+Panda
+Koala
+Squirrel
+Ferret
+Gecko
+Frog
+Pigeon
+Flamingo
+Hedgehog
+Rabbit
+Starfish
+Seahorse
+Axolotl
+Ladybug
+Butterfly
+Hummingbird
+Snail
+Mouse
+Chinchilla
+Guinea pig
+Hamster
+Goldfish
+Sloth
+
+## rank creatures
+Dragon
+Phoenix
+Godzilla
+Kraken
+Griffin
+Werewolf
+Vampire
+Hydra
+Kitsune
+Pegasus
+Cerberus
+King Kong
+Thunderbird
+Basilisk
+Leviathan
+Unicorn
+Wizard
+Mermaid
+Sphinx
+Loch Ness Monster
+Bigfoot
+Alien
+Wendigo
+Minotaur
+Centaur
+Medusa
+Grim Reaper
+Genie
+Sea serpent
+Mothman
+Yeti
+Golem
+Elf
+Siren
+Witch
+Cyclops
+Giant
+Banshee
+Frankenstein's monster
+Mummy
+Zombie
+Ghost
+Chupacabra
+Fairy
+Troll
+Dwarf
+Kappa
+Hobbit
+Nymph
+Pixie
+Ogre
+Goblin
+Jackalope
+Bogeyman
+Leprechaun
+Tooth Fairy
+Easter Bunny
+Garden gnome
+
+## draft creatures
+Godzilla
+Dragon
+Leviathan
+Kraken
+King Kong
+Hydra
+Alien
+Grim Reaper
+Genie
+Zombie
+Cerberus
+Basilisk
+Medusa
+Phoenix
+Vampire
+Werewolf
+Wizard
+Giant
+Thunderbird
+Sea serpent
+Witch
+Golem
+Minotaur
+Cyclops
+Wendigo
+Griffin
+Banshee
+Siren
+Troll
+Ogre
+Mothman
+Frankenstein's monster
+Mummy
+Ghost
+Yeti
+Bigfoot
+Kitsune
+Sphinx
+Chupacabra
+Bogeyman
+Goblin
+Centaur
+Pegasus
+Loch Ness Monster
+Kappa
+Elf
+Dwarf
+Unicorn
+Mermaid
+Nymph
+Fairy
+Pixie
+Leprechaun
+Jackalope
+Hobbit
+Garden gnome
+Tooth Fairy
+Easter Bunny
+
+## rank heroes
+Spider-Man
+Batman
+Iron Man
+Superman
+Wonder Woman
+The Joker
+Captain America
+Thor
+Wolverine
+Deadpool
+Black Panther
+Hulk
+Miles Morales
+Doctor Strange
+Thanos
+Loki
+The Flash
+Groot
+Rocket Raccoon
+Scarlet Witch
+Harley Quinn
+Black Widow
+Venom
+Star-Lord
+Aquaman
+Captain Marvel
+Magneto
+Daredevil
+Invincible
+Homelander
+Professor X
+Green Lantern
+Storm
+Nightwing
+Catwoman
+Spider-Gwen
+Robin
+Moon Knight
+Ant-Man
+Hawkeye
+Vision
+Gamora
+Winter Soldier
+Falcon
+Silver Surfer
+Doctor Doom
+Green Goblin
+Jean Grey
+Ms. Marvel
+Ghost Rider
+Blade
+Omni-Man
+Nick Fury
+Cyborg
+Shazam
+Supergirl
+Doctor Octopus
+Bane
+The Riddler
+Mystique
+Gambit
+Green Arrow
+Hellboy
+Raven
+Starfire
+Beast Boy
+She-Hulk
+Cyclops
+Batgirl
+Martian Manhunter
+Ultron
+Poison Ivy
+Lex Luthor
+Darkseid
+Galactus
+The Penguin
+Two-Face
+Red Skull
+Mister Fantastic
+The Thing
+Human Torch
+Invisible Woman
+Black Adam
+Mysterio
+Sandman
+Electro
+
+## draft heroes
+Superman
+Thor
+Scarlet Witch
+Doctor Strange
+Captain Marvel
+Wonder Woman
+Silver Surfer
+Hulk
+Martian Manhunter
+Iron Man
+Shazam
+Jean Grey
+Green Lantern
+Vision
+The Flash
+Professor X
+Batman
+Spider-Man
+Black Panther
+Captain America
+Storm
+Invincible
+Mister Fantastic
+Supergirl
+Wolverine
+Magneto
+Ghost Rider
+Cyborg
+Aquaman
+Moon Knight
+Miles Morales
+Black Widow
+Ant-Man
+Omni-Man
+Star-Lord
+Groot
+Rocket Raccoon
+Gamora
+Hellboy
+Blade
+Daredevil
+Nick Fury
+Winter Soldier
+Falcon
+Human Torch
+Invisible Woman
+The Thing
+She-Hulk
+Starfire
+Raven
+Beast Boy
+Nightwing
+Cyclops
+Ms. Marvel
+Spider-Gwen
+Green Arrow
+Hawkeye
+Deadpool
+Black Adam
+Loki
+Venom
+Thanos
+Doctor Doom
+Darkseid
+Galactus
+Robin
+Batgirl
+Gambit
+Mystique
+Catwoman
+Homelander
+Ultron
+Lex Luthor
+Harley Quinn
+Poison Ivy
+Green Goblin
+Doctor Octopus
+Bane
+Red Skull
+Mysterio
+Electro
+Sandman
+The Riddler
+Two-Face
+The Penguin
+The Joker
+
+## rank powers
+Teleportation
+Time travel
+Instantly mastering any skill
+Flight
+Copying other powers
+Freezing time
+Immortality
+Instant healing
+Shapeshifting
+Telekinesis
+Mind reading
+Super intelligence
+Rewinding time
+Making portals
+Super speed
+Mind control
+Seeing the future
+Infinite money
+Invisibility
+Super strength
+Healing others
+Gravity control
+Weather control
+Becoming any animal
+Force fields
+Unbreakable skin
+Speaking every language
+Super luck
+Energy blasts
+Electricity powers
+Fire powers
+Magnetism
+Never needing sleep
+Cloning yourself
+Water control
+Ice powers
+Earth control
+Photographic memory
+Walking through walls
+Talking to animals
+Summoning any food
+Breathing underwater
+Laser eyes
+Growing giant
+Plant control
+Super charisma
+Danger sense
+X-ray vision
+Perfect aim
+Stretchy body
+Shrinking tiny
+Super jumping
+Wall crawling
+Sonic scream
+Night vision
+Super hearing
+Super smell
+Glowing in the dark
+
+## rank movies
+The Dark Knight
+Avengers: Endgame
+Spider-Man: Into the Spider-Verse
+The Lord of the Rings
+Star Wars
+Back to the Future
+Jurassic Park
+Toy Story
+The Shawshank Redemption
+Harry Potter
+The Lion King
+Interstellar
+The Godfather
+Inception
+Top Gun: Maverick
+The Matrix
+Shrek
+Finding Nemo
+Home Alone
+Spider-Man
+Pirates of the Caribbean
+Guardians of the Galaxy
+Forrest Gump
+Gladiator
+The Avengers
+Coco
+Up
+Ratatouille
+The Incredibles
+Inside Out
+Monsters, Inc.
+Titanic
+Indiana Jones
+Everything Everywhere All at Once
+Dune
+Oppenheimer
+John Wick
+Deadpool
+Ferris Bueller's Day Off
+The Princess Bride
+Ghostbusters
+E.T.
+Jaws
+Elf
+Mean Girls
+Black Panther
+Kung Fu Panda
+Zootopia
+The Truman Show
+Men in Black
+Rocky
+Avatar
+Moana
+Frozen
+Encanto
+Despicable Me
+School of Rock
+Superbad
+Step Brothers
+Get Out
+Mission: Impossible
+The Hunger Games
+Joker
+Paddington
+The Lego Movie
+Charlie and the Chocolate Factory
+Mrs. Doubtfire
+Matilda
+Hocus Pocus
+The Grinch
+Barbie
+Wicked
+La La Land
+The Greatest Showman
+Mamma Mia!
+Legally Blonde
+Clueless
+The Breakfast Club
+Grease
+The Wizard of Oz
+Jumanji
+Night at the Museum
+Cars
+Ice Age
+Madagascar
+Minions
+A Quiet Place
+The Shining
+It
+Scream
+Top Gun
+Fast & Furious
+Independence Day
+Beetlejuice
+Space Jam
+Free Guy
+Pitch Perfect
+Wonka
+The Notebook
+Napoleon Dynamite
+The Super Mario Bros. Movie
+Sonic the Hedgehog
+Transformers
+Godzilla
+A Minecraft Movie
+Twilight
+
+## rank animated
+Toy Story
+Spider-Man: Into the Spider-Verse
+Spirited Away
+The Lion King
+Up
+Coco
+Finding Nemo
+Ratatouille
+WALL-E
+Inside Out
+Toy Story 3
+Shrek
+The Incredibles
+Monsters, Inc.
+How to Train Your Dragon
+Zootopia
+Aladdin
+Beauty and the Beast
+Tangled
+Moana
+KPop Demon Hunters
+My Neighbor Totoro
+The Iron Giant
+Lilo & Stitch
+Kung Fu Panda
+Frozen
+The Little Mermaid
+Mulan
+Big Hero 6
+Encanto
+The Wild Robot
+Inside Out 2
+Puss in Boots
+Fantastic Mr. Fox
+Coraline
+The Nightmare Before Christmas
+The Emperor's New Groove
+Wreck-It Ralph
+Soul
+Luca
+Incredibles 2
+Hercules
+The Lego Movie
+Megamind
+Despicable Me
+Tarzan
+The Jungle Book
+Monsters University
+Finding Dory
+Cars
+The Princess and the Frog
+Zootopia 2
+Turning Red
+Brave
+Cinderella
+Peter Pan
+101 Dalmatians
+Bambi
+Snow White
+Pocahontas
+Raya and the Last Dragon
+Flow
+Kubo and the Two Strings
+Chicken Run
+Frozen 2
+Moana 2
+Bolt
+Treasure Planet
+Atlantis: The Lost Empire
+Brother Bear
+Over the Hedge
+Cloudy with a Chance of Meatballs
+Hotel Transylvania
+The Bad Guys
+Madagascar
+Ice Age
+Arthur Christmas
+Corpse Bride
+Minions
+Sing
+The Secret Life of Pets
+A Bug's Life
+Elemental
+Onward
+Rio
+Bee Movie
+Trolls
+Dumbo
+Pinocchio
+Robots
+The Boss Baby
+Shark Tale

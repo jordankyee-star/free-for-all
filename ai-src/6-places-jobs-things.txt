@@ -1,0 +1,821 @@
+## rank sports
+Basketball
+Soccer
+Football
+Snowboarding
+Surfing
+Volleyball
+Dodgeball
+Tennis
+Pickleball
+Paintball
+Laser tag
+Skiing
+Ultimate frisbee
+Hockey
+Skateboarding
+Ping pong
+Bowling
+Spikeball
+Kickball
+Mini golf
+Swimming
+Baseball
+Rock climbing
+Badminton
+Water skiing
+Kayaking
+BMX
+Motocross
+Gymnastics
+Esports
+Cornhole
+Archery
+Lacrosse
+Softball
+Formula 1
+Wrestling
+MMA
+Boxing
+Diving
+Track and field
+Water polo
+Handball
+Cheerleading
+Breakdancing
+Golf
+Fencing
+Sailing
+Bobsled
+Ski jumping
+Luge
+Speed skating
+Figure skating
+Rugby
+Pool
+Darts
+Taekwondo
+Karate
+Judo
+Jiu-jitsu
+Field hockey
+Cycling
+Rowing
+Tug of war
+Arm wrestling
+Hot dog eating contest
+Jousting
+Chess boxing
+Sumo wrestling
+NASCAR
+Horse racing
+Rodeo
+Polo
+Cricket
+Weightlifting
+Bodybuilding
+Triathlon
+Marathon
+Curling
+
+## rank countries
+Japan
+Italy
+France
+Greece
+Spain
+Iceland
+New Zealand
+Switzerland
+Portugal
+Thailand
+Australia
+United States
+Peru
+Mexico
+Maldives
+Costa Rica
+Norway
+Croatia
+United Kingdom
+Ireland
+Scotland
+Canada
+Indonesia
+Vietnam
+South Korea
+Egypt
+Morocco
+Turkey
+Brazil
+Argentina
+Chile
+South Africa
+Kenya
+Tanzania
+Fiji
+Bahamas
+Jamaica
+Austria
+Netherlands
+Germany
+Czech Republic
+Denmark
+Sweden
+Finland
+Singapore
+United Arab Emirates
+Philippines
+India
+China
+Nepal
+Sri Lanka
+Cambodia
+Colombia
+Ecuador
+Panama
+Dominican Republic
+Cuba
+Hungary
+Poland
+Belgium
+Malaysia
+Monaco
+Vatican City
+Israel
+Madagascar
+Mongolia
+Uruguay
+Bolivia
+Romania
+Luxembourg
+Qatar
+Saudi Arabia
+Ethiopia
+Ghana
+Nigeria
+Ukraine
+Russia
+Pakistan
+Venezuela
+North Korea
+
+## rank landmarks
+Northern Lights
+Grand Canyon
+Machu Picchu
+Pyramids of Giza
+Great Wall of China
+Eiffel Tower
+Taj Mahal
+Colosseum
+Great Barrier Reef
+Santorini
+Mount Fuji
+Petra
+Niagara Falls
+Yosemite
+Yellowstone
+Angkor Wat
+Chichén Itzá
+Christ the Redeemer
+Victoria Falls
+Galápagos Islands
+Sagrada Família
+Venice canals
+Neuschwanstein Castle
+Hawaii
+Tokyo
+Paris
+New York City
+Rome
+London
+Sydney Opera House
+Disney World
+Mount Everest
+Antarctica
+Amazon Rainforest
+Acropolis
+Alhambra
+Forbidden City
+Bali
+Blue Lagoon
+The Louvre
+Stonehenge
+Golden Gate Bridge
+Statue of Liberty
+Mount Kilimanjaro
+Easter Island
+Great Sphinx
+Burj Khalifa
+Dubai
+Big Ben
+Buckingham Palace
+Leaning Tower of Pisa
+Central Park
+Times Square
+Las Vegas Strip
+Empire State Building
+Disneyland
+Universal Studios
+Lake Tahoe
+Sahara Desert
+Kremlin
+Route 66
+Pearl Harbor
+Alcatraz
+The Everglades
+Death Valley
+Hoover Dam
+Mount Rushmore
+Lincoln Memorial
+White House
+Space Needle
+Gateway Arch
+Hollywood Sign
+Miami
+Los Angeles
+Chicago
+Bourbon Street
+The Alamo
+Graceland
+Area 51
+North Pole
+
+## rank jobs
+Astronaut
+Pro athlete
+Video game tester
+Game developer
+Marine biologist
+Pilot
+Veterinarian
+Animator
+Actor
+Musician
+YouTuber
+Pro gamer
+Chef
+Doctor
+Surgeon
+Scientist
+Engineer
+Programmer
+Architect
+Archaeologist
+Spy
+Detective
+Photographer
+Artist
+Fashion designer
+Comedian
+DJ
+Zookeeper
+Park ranger
+Baker
+Ship captain
+Stunt double
+Interior designer
+Influencer
+Dancer
+Magician
+Firefighter
+Teacher
+Professor
+Lawyer
+Judge
+President
+Model
+Tattoo artist
+Radio host
+News anchor
+Journalist
+Ice cream truck driver
+Dentist
+Nurse
+Therapist
+Paramedic
+Pharmacist
+Coach
+Personal trainer
+Tour guide
+Florist
+Beekeeper
+Wedding planner
+Flight attendant
+Lifeguard
+Dog walker
+Pet groomer
+Weather forecaster
+Air traffic controller
+Police officer
+Soldier
+Bodyguard
+Real estate agent
+Electrician
+Carpenter
+Mechanic
+Barber
+Hairstylist
+Farmer
+Fisherman
+Librarian
+Principal
+Accountant
+Banker
+Bartender
+Babysitter
+Referee
+Mall Santa
+Fortune teller
+Clown
+Mime
+Butcher
+Plumber
+Construction worker
+Locksmith
+Window washer
+Waiter
+Cashier
+Mail carrier
+Bus driver
+Taxi driver
+Truck driver
+Crossing guard
+Lunch lady
+Janitor
+
+## draft jobs
+Doctor
+Fisherman
+Farmer
+Engineer
+Carpenter
+Surgeon
+Paramedic
+Soldier
+Park ranger
+Marine biologist
+Chef
+Construction worker
+Electrician
+Mechanic
+Nurse
+Ship captain
+Scientist
+Firefighter
+Plumber
+Pilot
+Butcher
+Lifeguard
+Beekeeper
+Veterinarian
+Architect
+Pharmacist
+Personal trainer
+Baker
+Bodyguard
+Police officer
+Astronaut
+Archaeologist
+Zookeeper
+Locksmith
+Therapist
+Teacher
+Coach
+Dentist
+Programmer
+Spy
+Detective
+Professor
+Tour guide
+Weather forecaster
+Air traffic controller
+Game developer
+Musician
+Comedian
+Magician
+Pro athlete
+Babysitter
+Dog walker
+Pet groomer
+Hairstylist
+Barber
+Tattoo artist
+Artist
+Photographer
+Florist
+Librarian
+Janitor
+Window washer
+Stunt double
+Truck driver
+Taxi driver
+Bus driver
+Mail carrier
+Crossing guard
+Lunch lady
+Waiter
+Bartender
+Cashier
+Accountant
+Banker
+Lawyer
+Judge
+Principal
+Flight attendant
+Journalist
+News anchor
+Radio host
+DJ
+Actor
+Dancer
+Animator
+Fashion designer
+Interior designer
+Wedding planner
+Real estate agent
+Referee
+Ice cream truck driver
+Video game tester
+Pro gamer
+YouTuber
+Model
+Clown
+Fortune teller
+Mall Santa
+President
+Mime
+Influencer
+
+## rank clothes
+Hoodie
+Sneakers
+Jeans
+Air Jordans
+Sweatpants
+Pajamas
+Leather jacket
+Sunglasses
+Puffer jacket
+Graphic tee
+Flannel
+Socks
+Watch
+Sweater
+Baseball cap
+Shorts
+Uggs
+Slippers
+Bomber jacket
+Cargo pants
+Tracksuit
+Beanie
+Crocs
+Onesie
+Bathrobe
+Leggings
+Cardigan
+Jersey
+Combat boots
+Suit
+Dress
+Tuxedo
+Gold chain
+Necklace
+Bracelet
+Ring
+Earrings
+Scarf
+Trench coat
+Backpack
+Bucket hat
+Overalls
+Crop top
+Tank top
+Swimsuit
+Flip-flops
+Cowboy boots
+Cowboy hat
+Loafers
+Platform shoes
+Polo shirt
+Vest
+Raincoat
+Rain boots
+Snow boots
+Gloves
+Mittens
+Headband
+Bandana
+Skirt
+Belt
+Purse
+Fedora
+Crown
+Tiara
+Cape
+Ugly Christmas sweater
+Prom dress
+Wedding dress
+High heels
+Necktie
+Bow tie
+Fanny pack
+Ski goggles
+Kilt
+Toga
+Lab coat
+Apron
+Hard hat
+Toe socks
+
+## draft clothes
+Tuxedo
+Suit
+Wedding dress
+Prom dress
+Dress
+Watch
+Necklace
+Earrings
+Ring
+Bracelet
+Gold chain
+Bow tie
+Necktie
+Loafers
+High heels
+Tiara
+Crown
+Leather jacket
+Trench coat
+Sunglasses
+Air Jordans
+Platform shoes
+Cape
+Fedora
+Belt
+Purse
+Skirt
+Bomber jacket
+Cardigan
+Sweater
+Vest
+Combat boots
+Sneakers
+Jeans
+Cowboy boots
+Cowboy hat
+Scarf
+Polo shirt
+Kilt
+Toga
+Crop top
+Tank top
+Headband
+Bandana
+Gloves
+Jersey
+Flannel
+Graphic tee
+Hoodie
+Puffer jacket
+Leggings
+Cargo pants
+Tracksuit
+Beanie
+Baseball cap
+Bucket hat
+Shorts
+Overalls
+Uggs
+Socks
+Backpack
+Fanny pack
+Raincoat
+Rain boots
+Snow boots
+Mittens
+Swimsuit
+Ugly Christmas sweater
+Lab coat
+Apron
+Hard hat
+Ski goggles
+Sweatpants
+Slippers
+Flip-flops
+Crocs
+Pajamas
+Onesie
+Bathrobe
+Toe socks
+
+## rank brands
+Apple
+Nike
+LEGO
+Nintendo
+Disney
+Google
+Pixar
+Marvel
+Sony
+PlayStation
+Netflix
+Amazon
+Adidas
+Samsung
+Costco
+Target
+IKEA
+Coca-Cola
+Starbucks
+Lululemon
+The North Face
+Patagonia
+Ferrari
+Lamborghini
+Tesla
+Toyota
+BMW
+Mercedes-Benz
+Xbox
+Microsoft
+Louis Vuitton
+Gucci
+Chanel
+Rolex
+Dyson
+Bose
+Beats
+JBL
+GoPro
+Canon
+Stanley
+Yeti
+Crocs
+Converse
+Vans
+New Balance
+Puma
+Under Armour
+Sephora
+Rare Beauty
+Fenty Beauty
+Skims
+Supreme
+Ray-Ban
+Tiffany & Co.
+Prada
+Versace
+Balenciaga
+Levi's
+Carhartt
+Timberland
+Birkenstock
+Uniqlo
+Zara
+Champion
+Hot Wheels
+Barbie
+Nerf
+Play-Doh
+Crayola
+Hello Kitty
+Mattel
+Hasbro
+KitchenAid
+Oreo
+Doritos
+Hershey's
+Lay's
+Red Bull
+Gatorade
+Pepsi
+Monster Energy
+Kellogg's
+Heinz
+Bath & Body Works
+Victoria's Secret
+Abercrombie & Fitch
+Hollister
+American Eagle
+Old Navy
+Gap
+H&M
+Reebok
+Skechers
+Ford
+Walmart
+eBay
+Uber
+Airbnb
+PayPal
+Visa
+FedEx
+UPS
+Post-it
+Sharpie
+Band-Aid
+Kleenex
+Shein
+Temu
+
+## rank toys
+LEGO
+Nintendo Switch
+Game Boy
+Pokémon cards
+Nerf blaster
+Hot Wheels
+Barbie
+Trampoline
+Super Soaker
+Remote control car
+Squishmallows
+Transformers
+Rubik's Cube
+Skateboard
+Scooter
+Catan
+Uno
+Monopoly
+Jenga
+Play-Doh
+Beyblade
+Tamagotchi
+Furby
+Kinetic sand
+Slime
+Teddy bear
+Stuffed animal
+Action figure
+Train set
+Dollhouse
+Polly Pocket
+My Little Pony
+Care Bears
+Water balloons
+Easy-Bake Oven
+K'NEX
+Connect 4
+Exploding Kittens
+Apples to Apples
+Clue
+Twister
+Hungry Hungry Hippos
+Labubu
+Pictionary
+Battleship
+Guess Who?
+Mouse Trap
+Operation
+Bop It
+Etch A Sketch
+Magic 8 Ball
+Lite-Brite
+Bubble wand
+Sidewalk chalk
+Frisbee
+Kite
+Yo-yo
+Slinky
+Pogo stick
+Hula hoop
+Jump rope
+Chess
+Scrabble
+Yahtzee
+Boggle
+Bananagrams
+Sorry!
+Trouble
+Perfection
+Don't Break the Ice
+Candy Land
+Chutes and Ladders
+Checkers
+Dominoes
+Deck of cards
+Marbles
+Hatchimals
+Fidget spinner
+Pop It
+Beanie Babies
+Cabbage Patch Kids
+Tickle Me Elmo
+Mr. Potato Head
+G.I. Joe
+Lincoln Logs
+View-Master
+Spirograph
+Lava lamp
+Stretch Armstrong
+Simon
+Rocking horse
+Toy soldiers
+Whoopee cushion
+Paddle ball
+Sea-Monkeys

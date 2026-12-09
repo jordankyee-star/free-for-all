@@ -329,6 +329,22 @@ button.team{cursor:pointer}
 .team li em{font-style:normal;font-weight:900;white-space:nowrap}
 .team .empty{color:var(--muted)}
 .votes{margin-top:10px;font:400 20px var(--disp)}
+/* turn-by-turn auction */
+.bidline{margin-top:6px;font-weight:800;color:var(--muted)}
+.bidline b{color:var(--ink);font-size:20px}
+.seats{list-style:none;padding:0;margin-top:14px}
+.seats .bidder{cursor:default;transition:opacity .15s}
+.seats .bidder.up{background:var(--c);transform:translateY(-2px)}
+.seats .bidder.up .bs,.seats .bidder.high .bs{color:var(--ink)}
+.seats .bidder.high{background:#fff1b8}
+.seats .bidder.out{opacity:.45;box-shadow:none}
+.turnline{margin:0 0 10px;font-weight:800;text-align:center}
+.turnline b{font:400 24px/1.1 var(--disp)}
+.turnline small{display:block;font-size:14px;color:var(--soft)}
+.chips.more{justify-content:center;gap:6px;margin:0 0 10px}
+.bidrow{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr) minmax(0,1fr);gap:8px}
+.bidrow .btn{padding-left:8px;padding-right:8px}
+.ais{display:inline-block;min-width:28px;margin-left:4px;padding:1px 6px;border-radius:8px;background:var(--ink);color:#fff;font:900 12px/1.5 var(--text);text-align:center}
 
 /* blind rank */
 .now{position:sticky;top:0;z-index:4;padding:6px 0 10px;background:var(--bg)}
@@ -343,6 +359,9 @@ button.slot{cursor:pointer;background:rgba(255,255,255,.1);border:3px dashed rgb
 button.slot .sn{background:#fff;color:var(--ink)}
 button.slot .st{font-weight:700;opacity:.85}
 .slot.just{animation:pop .3s cubic-bezier(.2,1.5,.5,1);background:var(--c)}
+.slot.vs{grid-template-columns:42px minmax(0,1fr) auto}
+.slot .you{font:800 13px/1 var(--text);color:var(--muted);white-space:nowrap}
+.dot.ai{background:#fff;border-style:dashed}
 .legend{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
 .lg{display:inline-flex;align-items:center;gap:6px;font-weight:800;font-size:14px}
 .dot{display:inline-grid;place-items:center;min-width:28px;height:28px;padding:0 6px;border-radius:9px;border:2px solid var(--ink);color:var(--ink);font:900 14px/1 var(--text)}
@@ -532,6 +551,7 @@ button.slot .st{font-weight:700;opacity:.85}
 <div id="fx" aria-hidden="true"></div>
 <script src="content.js"></script>
 <script src="hints.js"></script>
+<script src="ai.js"></script>
 <script src="logic.js"></script>
 <script src="app.js"></script>
 </body>

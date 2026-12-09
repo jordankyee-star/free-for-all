@@ -19,7 +19,7 @@ const store = {
 const MODES = {
   imp: { name: 'Imposter', color: 'var(--red)', letter: 'i', art: 'spr-imp', meta: '3+ players', blurb: 'Everyone gets the secret word except the imposter. Give clues, bluff, vote them out.' },
   vibe: { name: 'Vibe Check', color: 'var(--pink)', letter: '', art: 'spr-vibe', meta: '2+ players', blurb: 'One clue, one hidden spot on a scale. Get your crew to land on it.' },
-  bid: { name: 'Bid Draft', color: 'var(--gold)', letter: 'd', art: 'spr-bid', meta: '2 to 8 players', blurb: 'Same budget for everyone. Bid out loud, build the best team, then vote.' },
+  bid: { name: 'Bid Draft', color: 'var(--gold)', letter: 'd', art: 'spr-bid', meta: '2 to 8 players', blurb: 'Everyone gets $10. Bid, build the best team, then vote or let the AI judge.' },
   rank: { name: 'Blind Rank', color: 'var(--cyan)', letter: 'r', art: 'spr-rank', meta: '1+ players', blurb: 'Rank each card the moment it shows up. No peeking ahead, no take-backs.' },
   head: { name: 'Forehead Frenzy', color: 'var(--lime)', letter: 'h', art: 'spr-head', meta: '2+ players', blurb: 'Phone on your forehead. Friends shout clues. Beat the clock.' }
 };
@@ -35,16 +35,16 @@ const RULES = {
   ], tip: 'Hints: by default the imposter gets a related word, like “Italian” for Pizza. You can switch to just the category, no hint, or Undercover, where the imposter gets a similar word and has no idea they are the odd one out.' },
   vibe: { title: 'How to play Vibe Check', steps: [
     'Each round, one clue giver holds down the dial to secretly see where a hidden target sits between two opposites, like Cold and Hot. Let go and it hides again.',
-    'They give one clue that lands on that spot. Target near Hot? Maybe "hot sauce". Just past the middle? Maybe "bath water".',
+    'They hand the phone back and say one clue out loud that lands on that spot. Target near Hot? Maybe "hot sauce". Just past the middle? Maybe "bath water".',
     'Everyone else talks it over and drags the needle to where they think the target is.',
     'Lock it in to reveal. The center of the target scores 4, then 3, 2 and 1 as you get further out.'
   ], tip: 'Add player names and the app picks the clue giver each round. With two teams, players are split between the teams, teams take turns, and most points wins.' },
   bid: { title: 'How to play Bid Draft', steps: [
-    'Everyone starts with the same budget. Cards from the category come up one at a time.',
-    'Bid out loud, auction style. When the bidding stops, tap the winner, set the price and hit Sold.',
-    'You have to keep at least $1 for every empty spot on your team, so the app shows each player\'s max bid.',
-    'When every team is full, pass the phone and vote in secret for the best team. No voting for yourself.'
-  ], tip: 'Nobody wants a card? Skip it. Tapped the wrong person? Undo.' },
+    'Everyone starts with $10. Cards from the category come up one at a time.',
+    'Take turns around the table: tap Bid to go $1 higher, More to jump higher, or Pass. Once you pass, you are out for that card.',
+    'When everyone else has passed, the top bid wins the card. You have to keep $1 for every empty spot on your team, so the app shows how high you can go.',
+    'When every team is full, vote in secret for the best team, or let the AI judge.'
+  ], tip: 'Tapped the wrong thing? Undo goes back one tap at a time. Nobody wants a card? Skip it.' },
   rank: { title: 'How to play Blind Rank', steps: [
     'Cards show up one at a time. Put each one in a ranking spot the moment you see it.',
     'No moving things later and no peeking at what comes next. That is where the pain comes from.',
@@ -83,6 +83,30 @@ function catsFor(letter) { return allCats().filter(c => c.modes.indexOf(letter) 
 function pickCat(mode, letter) { const cats = catsFor(letter); return cats.find(c => c.id === S.cfg[mode].cat) || cats[0]; }
 function fitsIn(c) { return ['i', 'h', 'r', 'd'].filter(l => c.modes.indexOf(l) >= 0 && c.items.length >= MIN_ITEMS[l]); }
 function modesText(c) { const f = fitsIn(c).map(l => LETTER_NAME[l]); return f.length ? 'Works in ' + f.join(', ') : 'Too few cards for any game yet'; }
+
+/* ---------- AI rankings: written ahead of time by Claude (ai.js), best first, so they work offline ---------- */
+// 'r' follows each category's Blind Rank prompt; 'd' its Bid Draft goal (falls back to 'r' when the goal is the same idea).
+const AI = window.FFA_AI || { rank: {}, draft: {} }, AI_T = {};
+function aiTable(kind, catId) {
+  const key = kind + ':' + catId;
+  if (!(key in AI_T)) {
+    const src = (kind === 'd' && AI.draft[catId]) || AI.rank[catId];
+    let m = null;
+    if (src) { const list = src.split('|'); m = new Map(); list.forEach((w, i) => m.set(w, list.length > 1 ? 1 - i / (list.length - 1) : 1)); }
+    AI_T[key] = m;
+  }
+  return AI_T[key];
+}
+// 0 to 100, where 100 is the AI's top pick in that category. null when the AI has no opinion (your own categories).
+function aiScore(kind, catId, card) { const m = aiTable(kind, catId); return m && m.has(card) ? Math.round(100 * m.get(card)) : null; }
+// The AI's rank (1 = top) for each of these cards, or null if any card has no AI score.
+function aiRanks(catId, items) {
+  const sc = items.map(w => aiScore('r', catId, w));
+  if (!items.length || sc.some(v => v == null)) return null;
+  const r = new Array(items.length);
+  items.map((_, i) => i).sort((a, b) => sc[b] - sc[a] || a - b).forEach((it, pos) => { r[it] = pos + 1; });
+  return r;
+}
 
 /* ---------- state ---------- */
 const DEF = {
@@ -511,8 +535,7 @@ SETUP.bid = () => {
   return top('Bid Draft', 'bid')
     + panel('Players', '2 to 8', playerEditor())
     + panel('Category', '', `<p class="goal-in">${esc(cat.emoji)} <b>${esc(cat.name)}</b>: ${esc(cat.draft)}</p>` + catPicker('bid', 'd', false))
-    + panel('Rules', '', optRow('Budget each', seg('bid.budget', [[50, '$50'], [100, '$100'], [200, '$200']]))
-      + optRow('Team size', seg('bid.slots', [[3, '3'], [4, '4'], [5, '5'], [6, '6']]), n >= 2 ? `${need} cards get drafted.` : ''))
+    + panel('Rules', 'everyone starts with $10', optRow('Team size', seg('bid.slots', [[3, '3'], [4, '4'], [5, '5'], [6, '6']]), n >= 2 ? `${need} cards get drafted.` : ''))
     + cta('bidStart', 'Start the auction', why);
 };
 SETUP.rank = () => {
@@ -799,7 +822,7 @@ function dial(o) {
 }
 const EYE_OFF = '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3.2"/><path d="M4 4l16 16"/></svg>';
 const EYE_ON = '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3.2"/></svg>';
-const VB_TIP = 'Got it? Say or type your clue, then hand the phone over.';
+const VB_TIP = 'Got it? Hand the phone back, then say your clue out loud.';
 GAME.vibe = () => {
   const g = S.g, head = gtop('Vibe Check'), l = g.card[0], r = g.card[1], giver = vbGiver(), gv = giver ? esc(giver) : '';
   const ends = specEnds(l, r);
@@ -817,21 +840,21 @@ GAME.vibe = () => {
     return head + `<div class="stage"><div class="secret">${EYE_OFF}<div><b>Only ${giver ? gv : 'the clue giver'} looks</b><span>Everyone else, look away until the phone comes back.</span></div></div>
       <div class="spec">${dial({ id: 'clue', target: g.target, cover: true, cls: 'peek', attrs: 'id="vb-peek" role="button" tabindex="0" aria-label="Hold to see the target"' })}${ends}</div>
       <p class="lead c" id="vb-tip">${g.peeked ? VB_TIP : 'Hold the dial to peek at the target. Let go and it hides again.'}</p>
-      <div class="vb-after" id="vb-after"${g.peeked ? '' : ' hidden'}><section class="panel"><label for="vb-clue" style="margin-top:0">Your clue</label><input type="text" id="vb-clue" data-bind="clue" maxlength="60" value="${esc(g.clue)}" placeholder="Type it, or just say it out loud" autocomplete="off" enterkeyhint="done"><p class="note">One clue that sits right on the 4, somewhere between “${esc(l)}” and “${esc(r)}”.</p></section>
-        <button class="btn big go" data-a="vbHide">Done. Hand the phone back</button></div>
+      <div class="vb-after" id="vb-after"${g.peeked ? '' : ' hidden'}><p class="note c">Think of one clue that lands right on the 4, somewhere between “${esc(l)}” and “${esc(r)}”. No typing: you say it out loud.</p>
+        <button class="btn big go" data-a="vbHide">Got it. Hand the phone back</button></div>
       <div class="row c"><button class="btn ghost sm" data-a="vbNew">Different card</button></div></div>`;
   }
   if (g.phase === 'guess') {
     return head + `<div class="stage"><div class="public">${EYE_ON}<span>Everyone can look now</span></div>
       <p class="kick">${round} · ${giver ? 'Everyone but ' + gv + ' guesses' : 'Everyone guesses'}</p>
-      <h2 class="huge">${g.clue ? '“' + esc(g.clue) + '”' : giver ? `Listen to ${gv}'s clue` : 'Listen to the clue'}</h2>
+      <h2 class="huge">${giver ? `Listen to ${gv}'s clue` : 'Listen to the clue'}</h2>
       <div class="spec">${dial({ id: 'guess', guess: g.guess, cls: 'live', attrs: `id="vb-scale" role="slider" tabindex="0" aria-label="Your guess" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${g.guess}"` })}${ends}</div>
       <p class="lead c">Drag the needle. Talk it out, then lock it in.</p><button class="btn big go" data-a="vbLock">Lock it in</button></div>`;
   }
   if (g.phase === 'reveal') {
     // Just locked in: the target waits for the drumroll before it swings into view.
     const s = g.last, fresh = T.vbFresh; T.vbFresh = false;
-    return head + `<div class="stage${fresh ? ' suspense' : ''}"><p class="kick">${round}${g.clue ? ' · “' + esc(g.clue) + '”' : ''}</p>
+    return head + `<div class="stage${fresh ? ' suspense' : ''}"><p class="kick">${round}${giver ? ' · ' + gv + '’s clue' : ''}</p>
       <div class="spec">${dial({ id: 'rev', target: g.target, guess: g.guess, cls: 'reveal' })}${ends}</div>
       <div class="vb-result p${s.pts} pop"><b>+${s.pts}</b><span>${esc(s.label)}<small>${s.d === 0 ? 'Right on it' : s.d + ' away'}</small></span></div>
       <div class="vb-board">${vbTrack()}</div>
@@ -845,11 +868,14 @@ GAME.vibe = () => {
     const p = g.scores[0] / (4 * g.turns);
     cls = p >= 0.55 ? 'good' : p >= 0.3 ? 'mid' : 'bad'; title = plural(g.scores[0], 'point'); sub = esc(L.vibeRating(g.scores[0], g.turns));
   }
-  const hist = g.hist || [], best = hist.reduce((b, h) => (h && h.clue && h.pts > 0 && (!b || h.pts > b.pts) ? h : b), null);
-  const recap = hist.map(h => `<li><span class="rk p${h.pts}">+${h.pts}</span><span><b>${esc(h.card[0])} ↔ ${esc(h.card[1])}</b><small>${h.clue ? '“' + esc(h.clue) + '”' : 'Clue said out loud'}${h.giver ? ' · ' + esc(h.giver) : ''}</small></span></li>`).join('');
+  // Best clue giver: whoever's clues earned the most points.
+  const hist = (g.hist || []).filter(Boolean), byGiver = {};
+  hist.forEach(h => { if (h.giver) byGiver[h.giver] = (byGiver[h.giver] || 0) + h.pts; });
+  const bestGiver = Object.keys(byGiver).sort((a, b) => byGiver[b] - byGiver[a])[0];
+  const recap = hist.map((h, k) => `<li><span class="rk p${h.pts}">+${h.pts}</span><span><b>${esc(h.card[0])} ↔ ${esc(h.card[1])}</b><small>${h.giver ? 'Clue by ' + esc(h.giver) : 'Round ' + (k + 1)}</small></span></li>`).join('');
   return head + `<div class="stage"><div class="verdict ${cls} pop"><p class="v-head">${title}</p><p class="v-sub">${sub}</p></div>
     <div class="vb-board">${vbTrack()}</div>
-    ${best ? `<div class="award">Best clue<b>“${esc(best.clue)}”${best.giver ? ' by ' + esc(best.giver) : ''}</b></div>` : ''}
+    ${bestGiver && byGiver[bestGiver] > 0 ? `<div class="award">Best clue giver<b>${esc(bestGiver)} · ${plural(byGiver[bestGiver], 'point')}</b></div>` : ''}
     <section class="panel"><h3>Every round</h3><ol class="recap">${recap}</ol></section>
     <button class="btn big go" data-a="vibeStart">Play again</button><button class="btn ghost" data-a="setup" data-v="vibe">Change settings</button></div>`;
 };
@@ -916,11 +942,11 @@ function bindScale() {
 }
 A.vbClue = () => { const g = S.g; g.phase = 'clue'; g.peeked = false; render(); window.scrollTo(0, 0); SFX.hush(); buzz('pop'); };
 A.vbNew = () => { const g = S.g; vbDeal(); g.clue = ''; g.peeked = false; render(); SFX.deal(); };
-A.vbHide = () => { const g = S.g, inp = document.getElementById('vb-clue'); if (inp) g.clue = inp.value.trim(); g.guess = 50; g.phase = 'guess'; render(); window.scrollTo(0, 0); SFX.whoosh(); buzz('pop'); };
+A.vbHide = () => { const g = S.g; g.guess = 50; g.phase = 'guess'; render(); window.scrollTo(0, 0); SFX.whoosh(); buzz('pop'); };
 A.vbLock = () => {
   const g = S.g, s = L.vibeScore(g.target, g.guess);
   g.last = s; g.scores[g.teams ? g.turn % 2 : 0] += s.pts;
-  (g.hist || (g.hist = []))[g.turn] = { pts: s.pts, clue: g.clue, giver: vbGiver(), card: g.card };
+  (g.hist || (g.hist = []))[g.turn] = { pts: s.pts, giver: vbGiver(), card: g.card };
   g.phase = 'reveal'; T.vbFresh = true; render(); window.scrollTo(0, 0);
   // Drumroll while the needle waits, then the target swings in with a sound for the score.
   SFX.drum(0.85); buzz(drumBuzz(0.85));
@@ -949,78 +975,107 @@ A.bidStart = () => {
   const cfg = S.cfg.bid, n = S.players.length, cat = pickCat('bid', 'd');
   if (n < 2 || n > 8 || n * cfg.slots > cat.items.length) return;
   stopTimers();
-  S.g = { mode: 'bid', cat: cat.id, budget: cfg.budget, slots: cfg.slots, ps: S.players.map(name => ({ name, money: cfg.budget, team: [] })), queue: draw([cat.id]).map(x => x.w), qi: 0, sel: null, price: 1, hist: [], phase: 'draft', votes: [], voter: 0, out: false };
+  const ps = S.players.map(name => ({ name, money: L.BID_BUDGET, team: [] }));
+  S.g = { mode: 'bid', cat: cat.id, budget: L.BID_BUDGET, slots: cfg.slots, ps, queue: draw([cat.id]).map(x => x.w), qi: 0, first: 0, lot: L.lotNew(ps, cfg.slots, 0), more: false, undo: [], phase: 'draft', votes: [], voter: 0, out: false, ai: false };
   S.peekOpen = false; T.lot = -1;
   S.mode = 'bid'; go('game');
   SFX.shuffle(); buzz('deal');
 };
-// After a sale or a skip: the next card slides in, or the fanfare plays when every team is full.
-function bidAdvance(gap) {
+// Undo steps back one tap at a time: every bid, pass and skip saves the auction first.
+function bidSave() {
   const g = S.g;
-  g.sel = null; g.price = 1;
-  if (g.qi >= g.queue.length || g.ps.every(p => slotsLeft(p) <= 0)) {
-    g.out = g.ps.some(p => slotsLeft(p) > 0); g.phase = 'teams';
-    render(); window.scrollTo(0, 0);
-    later(gap, () => { SFX.win(); buzz('win'); confetti(60); });
-  } else { render(); later(gap, () => { if (g.phase === 'draft') SFX.deal(); }); }
+  g.undo.push(JSON.stringify({ ps: g.ps, qi: g.qi, first: g.first, lot: g.lot, out: g.out }));
+  if (g.undo.length > 80) g.undo.shift();
 }
-function bidPriceShow() {
-  const g = S.g, o = document.getElementById('bid-price'), b = document.getElementById('bid-sold');
-  if (o) o.textContent = '$' + g.price;
-  if (b && g.sel != null) b.textContent = `Sold to ${g.ps[g.sel].name} for $${g.price}`;
-}
-A.bidSel = v => { const g = S.g, p = g.ps[+v]; if (!p || slotsLeft(p) <= 0) return; g.sel = +v; g.price = L.clamp(g.price, 1, maxOf(p)); render(); SFX.pop(); buzz('pop'); };
-A.bidAdj = v => {
-  const g = S.g; if (g.sel == null) return;
-  const was = g.price;
-  g.price = L.clamp(g.price + Number(v), 1, maxOf(g.ps[g.sel])); bidPriceShow();
-  if (g.price === was) { SFX.error(); buzz('error'); } else { SFX.coin(g.price > was); buzz('tap'); }
-};
-A.bidMax = () => { const g = S.g; if (g.sel == null) return; g.price = maxOf(g.ps[g.sel]); bidPriceShow(); SFX.cash(); buzz('pop'); };
-A.bidSold = () => {
-  const g = S.g; if (g.sel == null) return;
-  const p = g.ps[g.sel], item = g.queue[g.qi];
-  p.team.push({ item, price: g.price }); p.money -= g.price;
-  g.hist.push({ t: 'sold', p: g.sel, price: g.price, qi: g.qi });
-  markUsed([{ w: item, c: g.cat }]); g.qi++;
-  SFX.sold(); buzz('sold'); bidAdvance(700);
-};
-A.bidSkip = () => { const g = S.g; g.hist.push({ t: 'skip', qi: g.qi }); g.qi++; SFX.pass(); buzz('pass'); bidAdvance(320); };
 A.bidUndo = () => {
-  const g = S.g, h = g.hist.pop(); if (!h) return;
-  if (h.t === 'sold') { const p = g.ps[h.p]; p.team.pop(); p.money += h.price; }
-  g.qi = h.qi; g.sel = null; g.price = 1; g.phase = 'draft'; g.votes = []; g.voter = 0; T.lot = -1;
-  render(); toast('Undone'); SFX.unpop();
+  const g = S.g, snap = g.undo.pop(); if (!snap) return;
+  Object.assign(g, JSON.parse(snap), { phase: 'draft', more: false, votes: [], voter: 0, ai: false });
+  T.lot = -1; render(); toast('Undone'); SFX.unpop();
 };
+// After a card is won or skipped: the next card comes up (the first bidder moves one seat on), or the teams are set.
+function bidNextLot(gap) {
+  const g = S.g;
+  g.qi++; g.more = false;
+  if (g.qi < g.queue.length && g.ps.some(p => slotsLeft(p) > 0)) {
+    g.first = (g.first + 1) % g.ps.length;
+    g.lot = L.lotNew(g.ps, g.slots, g.first);
+    if (!g.lot.done) { render(); later(gap, () => { if (g.phase === 'draft') SFX.deal(); }); return; }
+  }
+  g.out = g.ps.some(p => slotsLeft(p) > 0); g.phase = 'teams'; g.lot = null;
+  render(); window.scrollTo(0, 0);
+  later(gap, () => { SFX.win(); buzz('win'); confetti(60); });
+}
+// When the auction for this card is over, hand it to the top bidder.
+function bidSettle() {
+  const g = S.g, lot = g.lot, item = g.queue[g.qi];
+  if (lot.done === 'sold') {
+    const p = g.ps[lot.high];
+    p.team.push({ item, price: lot.bid }); p.money -= lot.bid;
+    markUsed([{ w: item, c: g.cat }]);
+    toast(`Sold! ${p.name} gets ${item} for $${lot.bid}`);
+    SFX.sold(); buzz('sold'); bidNextLot(700);
+  } else if (lot.done === 'none') {
+    toast(`Nobody bid on ${item}`);
+    SFX.pass(); buzz('pass'); bidNextLot(320);
+  } else render();
+}
+A.bidRaise = v => {
+  const g = S.g, lot = g.lot;
+  if (!lot || lot.done) return;
+  bidSave();
+  if (!L.lotBid(lot, g.ps, g.slots, +v)) { g.undo.pop(); SFX.error(); buzz('error'); return; }
+  g.more = false; SFX.coin(true); buzz('tap');
+  bidSettle();
+};
+A.bidMore = () => { const g = S.g; g.more = !g.more; render(); if (g.more) SFX.pop(); else SFX.unpop(); };
+A.bidPass = () => {
+  const g = S.g, lot = g.lot;
+  if (!lot || lot.done) return;
+  bidSave(); L.lotPass(lot, g.ps, g.slots); g.more = false;
+  if (!lot.done) { SFX.unpop(); buzz('tap'); }
+  bidSettle();
+};
+A.bidSkip = () => { const g = S.g; if (!g.lot) return; bidSave(); toast(`Skipped ${g.queue[g.qi]}`); SFX.pass(); buzz('pass'); bidNextLot(320); };
+// The AI's score for each pick and each team (only for built-in categories).
+const aiPick = it => aiScore('d', S.g.cat, it);
+const aiTeam = p => p.team.reduce((s, t) => s + (aiPick(t.item) || 0), 0);
 function teamCard(p, o) {
   o = o || {};
-  const items = p.team.length ? p.team.map(t => `<li><span>${esc(t.item)}</span><em>$${t.price}</em></li>`).join('') : '<li class="empty">No picks yet</li>';
+  const items = p.team.length ? p.team.map(t => `<li><span>${esc(t.item)}</span><em>$${t.price}${o.ai ? ` <i class="ais">${aiPick(t.item)}</i>` : ''}</em></li>`).join('') : '<li class="empty">No picks yet</li>';
   const act = o.act ? ` role="button" tabindex="0" data-a="${o.act}" data-v="${o.i}" style="cursor:pointer"` : '';
-  return `<div class="team ${o.win ? 'win' : ''}"${act}><div class="th"><b>${esc(p.name)}</b><span>$${p.money} left</span></div><ol>${items}</ol>${o.votes != null ? `<p class="votes">${plural(o.votes, 'vote')}</p>` : ''}</div>`;
+  const foot = o.ai ? `<p class="votes">AI score ${aiTeam(p)}</p>` : o.votes != null ? `<p class="votes">${plural(o.votes, 'vote')}</p>` : '';
+  return `<div class="team ${o.win ? 'win' : ''}"${act}><div class="th"><b>${esc(p.name)}</b><span>$${p.money} left</span></div><ol>${items}</ol>${foot}</div>`;
 }
 GAME.bid = () => {
   const g = S.g, cat = catById(g.cat) || { name: '', draft: '', emoji: '' }, head = gtop('Bid Draft');
+  const canAI = !!aiTable('d', g.cat);
   if (g.phase === 'draft') {
-    const item = g.queue[g.qi], sel = g.sel != null ? g.ps[g.sel] : null;
+    const lot = g.lot, item = g.queue[g.qi], cur = lot.turn != null ? g.ps[lot.turn] : null, mx = cur ? maxOf(cur) : 0, next = lot.bid + 1;
     const filled = g.ps.reduce((s, p) => s + p.team.length, 0), total = g.ps.length * g.slots;
     const anim = T.lot !== g.qi ? ' pop' : ''; T.lot = g.qi;
-    const bidders = g.ps.map((p, i) => {
-      const full = slotsLeft(p) <= 0;
-      return `<button class="bidder ${g.sel === i ? 'on' : ''}" data-a="bidSel" data-v="${i}" ${full ? 'disabled' : ''} aria-pressed="${g.sel === i}"><span class="bn">${esc(p.name)}</span><span class="bm">$${p.money}</span><span class="bs">${full ? 'Team full' : `${p.team.length}/${g.slots} · max bid $${maxOf(p)}`}</span></button>`;
+    const status = lot.high == null ? 'No bids yet' : `Top bid <b>$${lot.bid}</b> · ${esc(g.ps[lot.high].name)}`;
+    const seats = g.ps.map((p, i) => {
+      const full = slotsLeft(p) <= 0, out = lot.out.indexOf(i) >= 0;
+      const st = i === lot.turn ? 'up' : i === lot.high ? 'high' : full || out ? 'out' : '';
+      const note = i === lot.turn ? 'Their turn' : i === lot.high ? 'Top bid' : full ? 'Team full' : out ? 'Out' : `${p.team.length}/${g.slots} picks`;
+      return `<li class="bidder ${st}"><span class="bn">${esc(p.name)}</span><span class="bm">$${p.money}</span><span class="bs">${note}</span></li>`;
     }).join('');
-    const price = sel ? `<div class="pricebox"><div class="price"><button class="btn sm" data-a="bidAdj" data-v="-1" aria-label="Lower the price">−</button><output id="bid-price">$${g.price}</output><button class="btn sm" data-a="bidAdj" data-v="1" aria-label="Raise the price">+</button></div>
-      <div class="chips"><button class="chip" data-a="bidAdj" data-v="-5">−5</button><button class="chip" data-a="bidAdj" data-v="5">+5</button><button class="chip" data-a="bidAdj" data-v="10">+10</button><button class="chip" data-a="bidAdj" data-v="25">+25</button><button class="chip" data-a="bidMax">Max</button></div></div>` : '';
+    const amounts = g.more && cur ? `<div class="chips more">${Array.from({ length: Math.max(0, mx - next) }, (_, k) => next + 1 + k).map(v => `<button class="chip" data-a="bidRaise" data-v="${v}">$${v}</button>`).join('')}</div>` : '';
     return head + `<p class="goal">${esc(cat.draft)}</p>
-      <div class="bigcard lot${anim}"><p class="lbl">Up for auction · ${filled} of ${total} spots filled</p><p class="word">${esc(item)}</p></div>
-      <div class="row c" style="margin-top:14px"><button class="btn ghost sm" data-a="bidSkip">Nobody wants it</button><button class="btn ghost sm" data-a="bidUndo" ${g.hist.length ? '' : 'disabled'}>Undo last</button></div>
-      <h3 class="h3">Who won it?</h3><div class="bidders">${bidders}</div>
+      <div class="bigcard lot${anim}"><p class="lbl">Up for auction · ${filled} of ${total} spots filled</p><p class="word">${esc(item)}</p><p class="bidline">${status}</p></div>
+      <ul class="bidders seats" aria-label="Bidders">${seats}</ul>
+      <div class="row c" style="margin-top:12px"><button class="btn ghost sm" data-a="bidSkip">Skip this card</button><button class="btn ghost sm" data-a="bidUndo" ${g.undo.length ? '' : 'disabled'}>Undo</button></div>
       <details class="peek" id="peek" ${S.peekOpen ? 'open' : ''}><summary>Teams so far</summary><div class="teams">${g.ps.map(p => teamCard(p)).join('')}</div></details>
-      <div class="cta">${price}<button class="btn big go" id="bid-sold" data-a="bidSold" ${sel ? '' : 'disabled'}>${sel ? `Sold to ${esc(sel.name)} for $${g.price}` : 'Tap whoever won the bid'}</button></div>`;
+      <div class="cta"><p class="turnline"><b>${cur ? esc(cur.name) : ''}</b>, bid or pass <small>You can go up to $${mx}</small></p>${amounts}
+        <div class="bidrow"><button class="btn big go" data-a="bidRaise" data-v="${next}">Bid $${next}</button><button class="btn" data-a="bidMore" aria-expanded="${!!g.more}" ${mx > next ? '' : 'disabled'}>More</button><button class="btn" data-a="bidPass">Pass</button></div></div>`;
   }
   if (g.phase === 'teams') {
     return head + `<div class="stage" style="justify-content:flex-start"><h2 class="huge">The teams are set</h2><p class="goal">${esc(cat.draft)}</p>${g.out ? '<p class="lead">The deck ran out before every team filled up.</p>' : ''}
       <div class="teams">${g.ps.map(p => teamCard(p)).join('')}</div>
-      <div class="acts"><button class="btn big go" data-a="bidVote">${g.ps.length === 2 ? 'Get a judge to pick the winner' : 'Vote for the best team'}</button><div class="row c"><button class="btn ghost sm" data-a="bidUndo">Undo last pick</button><button class="btn ghost sm" data-a="bidStart">New draft</button></div></div></div>`;
+      <div class="acts"><button class="btn big go" data-a="bidVote">${g.ps.length === 2 ? 'Get a judge to pick the winner' : 'Vote for the best team'}</button>${canAI ? '<button class="btn big" data-a="bidAI">Let the AI judge</button>' : ''}<div class="row c"><button class="btn ghost sm" data-a="bidUndo">Undo last pick</button><button class="btn ghost sm" data-a="bidStart">New draft</button></div></div></div>`;
+  }
+  if (g.phase === 'aidrum') {
+    return head + `<div class="stage c"><p class="kick">AI judge</p><h2 class="huge">The AI is sizing up every team</h2><p class="lead">${esc(cat.draft)}</p><div class="drum" aria-hidden="true"><i></i><i></i><i></i></div></div>`;
   }
   if (g.phase === 'vpass') {
     const nm = g.ps[g.voter].name;
@@ -1033,13 +1088,34 @@ GAME.bid = () => {
   if (g.phase === 'judge') {
     return head + `<div class="stage" style="justify-content:flex-start"><h2 class="huge">Judge, tap the winning team</h2><p class="goal">${esc(cat.draft)}</p><div class="teams">${g.ps.map((p, i) => teamCard(p, { act: 'bidJudge', i })).join('')}</div></div>`;
   }
+  if (g.ai) {
+    // The AI adds up how good each pick is for this draft's goal (each pick scores 0 to 100).
+    const sc = g.ps.map(aiTeam), top = Math.max.apply(null, sc), order = g.ps.map((p, i) => i).sort((a, b) => sc[b] - sc[a]);
+    const winners = order.filter(i => sc[i] === top).map(i => g.ps[i].name);
+    return head + `<div class="stage" style="justify-content:flex-start"><div class="bigcard pop"><p class="lbl">${winners.length > 1 ? 'The AI calls it a tie' : 'The AI picks'}</p><p class="word">${esc(winners.join(' & '))}</p><p class="cat">Judged on: ${esc(cat.draft)}</p></div>
+      <p class="note c">Every pick is scored from 0 to 100 for this goal. Highest total wins.</p>
+      <div class="teams">${order.map(i => teamCard(g.ps[i], { win: sc[i] === top, ai: true })).join('')}</div>
+      <div class="acts"><button class="btn big go" data-a="bidStart">Draft again</button><button class="btn" data-a="bidVote">${g.ps.length === 2 ? 'Let a judge decide instead' : 'Vote yourselves instead'}</button><button class="btn ghost" data-a="setup" data-v="bid">Change category</button></div></div>`;
+  }
   const tl = L.tally(g.votes, g.ps.length), order = g.ps.map((p, i) => i).sort((a, b) => tl.t[b] - tl.t[a]);
   const winners = tl.winners.map(i => g.ps[i].name);
   return head + `<div class="stage" style="justify-content:flex-start"><div class="bigcard pop"><p class="lbl">${winners.length > 1 ? 'Tied for best team' : 'Best team'}</p><p class="word">${esc(winners.join(' & '))}</p></div>
     <div class="teams">${order.map(i => teamCard(g.ps[i], { win: tl.winners.indexOf(i) >= 0, votes: g.ps.length === 2 ? null : tl.t[i] })).join('')}</div>
-    <div class="acts"><button class="btn big go" data-a="bidStart">Draft again</button><button class="btn ghost" data-a="setup" data-v="bid">Change category</button></div></div>`;
+    <div class="acts"><button class="btn big go" data-a="bidStart">Draft again</button>${canAI ? '<button class="btn" data-a="bidAI">See what the AI thinks</button>' : ''}<button class="btn ghost" data-a="setup" data-v="bid">Change category</button></div></div>`;
 };
-A.bidVote = () => { const g = S.g; g.votes = []; g.voter = 0; g.phase = g.ps.length === 2 ? 'judge' : 'vpass'; render(); window.scrollTo(0, 0); SFX.open(); };
+// AI judge: a drumroll, then the team with the highest total AI score wins.
+A.bidAI = () => {
+  const g = S.g;
+  g.phase = 'aidrum'; render(); window.scrollTo(0, 0);
+  SFX.drum(1.4); buzz(drumBuzz(1.4));
+  clearTimeout(T.drum);
+  T.drum = setTimeout(() => {
+    if (S.g !== g || g.phase !== 'aidrum') return;
+    g.ai = true; g.phase = 'result'; render(); window.scrollTo(0, 0);
+    SFX.crash(); SFX.win(); buzz('win'); confetti();
+  }, 1400);
+};
+A.bidVote = () => { const g = S.g; g.votes = []; g.voter = 0; g.ai = false; g.phase = g.ps.length === 2 ? 'judge' : 'vpass'; render(); window.scrollTo(0, 0); SFX.open(); };
 A.bidVoteGo = () => { S.g.phase = 'vote'; render(); window.scrollTo(0, 0); SFX.hush(); };
 const bidCrown = () => later(260, () => { SFX.win(); buzz('win'); confetti(); });
 A.bidCast = v => {
@@ -1076,8 +1152,16 @@ GAME.rank = () => {
         : `<li><div class="slot${s === g.last ? ' just' : ''}"><span class="sn">${s + 1}</span><span class="st">${esc(g.items[it])}</span></div></li>`).join('')}</ol>
       <div class="row c" style="margin-top:14px"><button class="btn ghost sm" data-a="rankUndo" ${g.last == null ? 'disabled' : ''}>Undo last placement</button></div>`;
   }
+  const air = aiRanks(g.cat, g.items);
   if (g.phase === 'done') {
-    if (g.solo) return head + `<div class="stage" style="justify-content:flex-start"><h2 class="huge">Final ranking</h2>${goal}<ol class="slots">${finalList(g.slots)}</ol>
+    // Solo: your list, then how the AI would rank the same cards.
+    let ai = '';
+    if (g.solo && air) {
+      const mine = L.rankOf(g.slots), order = g.items.map((_, i) => i).sort((a, b) => air[a] - air[b]);
+      ai = `<div class="award">You and the AI<b>${L.rankMatch(mine, air)}% match</b></div>
+        <section class="panel"><h3>How the AI ranked them</h3><ol class="slots">${order.map((it, s) => `<li><div class="slot vs"><span class="sn">${s + 1}</span><span class="st">${esc(g.items[it])}</span><span class="you">you: #${mine[it]}</span></div></li>`).join('')}</ol></section>`;
+    }
+    if (g.solo) return head + `<div class="stage" style="justify-content:flex-start"><h2 class="huge">Final ranking</h2>${goal}<ol class="slots">${finalList(g.slots)}</ol>${ai}
       <div class="acts"><button class="btn big go" data-a="rankStart">Rank a new set</button><div class="row c"><button class="btn ghost sm" data-a="rankCopy">Copy ranking</button><button class="btn ghost sm" data-a="rankUndo">Undo last</button><button class="btn ghost sm" data-a="setup" data-v="rank">Change category</button></div></div></div>`;
     const more = g.pi + 1 < g.names.length;
     return head + `<div class="stage"><div class="bigcard pop"><p class="lbl">Locked in</p><p class="word">Nice, ${esc(g.names[g.pi])}</p></div><p class="lead">${more ? 'Your list is hidden. Hand the phone over.' : 'Everyone has ranked. Time to compare.'}</p>
@@ -1090,10 +1174,15 @@ GAME.rank = () => {
   if (P >= 3) { awards.push(['Most in sync with the group', g.names[st.sync]]); awards.push(['Hottest takes', g.names[st.hot]]); }
   if (st.pair) awards.push(P === 2 ? ['Your taste match', st.pair.match + '%'] : ['Taste twins', `${g.names[st.pair.a]} & ${g.names[st.pair.b]} · ${st.pair.match}% match`]);
   if (st.unanimous.length) awards.push(['Everyone agreed on', st.unanimous.map(i => `${g.items[i]} at #${g.res[0][i]}`).join(', ')]);
+  // The AI ranks the same cards too: who thinks most like it?
+  if (air) {
+    const m = g.res.map(r => L.rankMatch(r, air)), best = m.indexOf(Math.max.apply(null, m));
+    awards.push(['Closest to the AI', `${g.names[best]} · ${m[best]}% match`]);
+  }
   return head + `<div class="stage" style="justify-content:flex-start"><h2 class="huge">The verdict</h2>${goal}
     <div class="awards">${awards.map(a => `<div class="award">${esc(a[0])}<b>${esc(a[1])}</b></div>`).join('')}</div>
-    <section class="panel"><h3>Group ranking</h3><div class="legend">${g.names.map((nm, i) => `<span class="lg"><span class="dot" style="background:${col(i)}"></span>${esc(nm)}</span>`).join('')}</div>
-    <ol class="cmp">${st.order.map((i, pos) => `<li><span class="sn">${pos + 1}</span><div><span class="ci">${esc(g.items[i])}</span><div class="cps">${g.res.map((r, p) => `<span class="dot" style="background:${col(p)}" title="${esc(g.names[p])}">${r[i]}</span>`).join('')}</div></div></li>`).join('')}</ol></section>
+    <section class="panel"><h3>Group ranking</h3><div class="legend">${g.names.map((nm, i) => `<span class="lg"><span class="dot" style="background:${col(i)}"></span>${esc(nm)}</span>`).join('')}${air ? '<span class="lg"><span class="dot ai"></span>The AI</span>' : ''}</div>
+    <ol class="cmp">${st.order.map((i, pos) => `<li><span class="sn">${pos + 1}</span><div><span class="ci">${esc(g.items[i])}</span><div class="cps">${g.res.map((r, p) => `<span class="dot" style="background:${col(p)}" title="${esc(g.names[p])}">${r[i]}</span>`).join('')}${air ? `<span class="dot ai" title="The AI">${air[i]}</span>` : ''}</div></div></li>`).join('')}</ol></section>
     <div class="acts"><button class="btn big go" data-a="rankStart">Rank a new set</button><button class="btn ghost" data-a="setup" data-v="rank">Change category</button></div></div>`;
 };
 A.rankGo = () => { S.g.phase = 'rank'; T.card = -1; render(); window.scrollTo(0, 0); SFX.whoosh(); };
@@ -1377,7 +1466,6 @@ Object.assign(BIND, {
   ceName: v => { if (S.edit) S.edit.name = v; },
   ceEmoji: v => { if (S.edit) S.edit.emoji = v; },
   ceText: v => { if (S.edit) { S.edit.text = v; const c = document.getElementById('ce-count'); if (c) c.textContent = ceCount(v); } },
-  clue: v => { if (S.g) S.g.clue = v; },
   t1: v => { S.cfg.vibe.t1 = v.slice(0, 14); saveCfg(); },
   t2: v => { S.cfg.vibe.t2 = v.slice(0, 14); saveCfg(); }
 });
@@ -1460,6 +1548,7 @@ function snapshot() {
   const g = S.g ? JSON.parse(JSON.stringify(S.g)) : null;
   if (g && g.mode === 'head' && ['count', 'play', 'end'].indexOf(g.phase) >= 0) g.phase = 'ready';
   if (g && g.mode === 'imp') { g.run = false; if (g.phase === 'drum') g.phase = 'reveal'; }
+  if (g && g.mode === 'bid' && g.phase === 'aidrum') g.phase = 'teams';
   return { v: 1, screen: S.screen, mode: S.mode, g, edit: S.edit, players: S.players, custom: S.custom, cfg: S.cfg, sound: S.sound };
 }
 function start(data) {
@@ -1471,6 +1560,9 @@ function start(data) {
     if (V[d.screen]) { S.screen = d.screen; S.mode = d.mode; S.g = d.g || null; S.edit = d.edit || null; }
     if (S.g && S.g.mode === 'imp' && (S.g.phase === 'pass' || S.g.phase === 'card')) { S.g.phase = S.g.peek ? 'peekcard' : 'deal'; S.g.seen = false; }
     if (S.g && S.g.mode === 'imp' && S.g.phase === 'drum') S.g.phase = 'reveal';
+    // Bid Draft from before the turn-by-turn auction: start that game over.
+    if (S.g && S.g.mode === 'bid' && (!S.g.undo || (S.g.phase === 'draft' && !S.g.lot))) { S.g = null; S.screen = 'setup'; }
+    if (S.g && S.g.mode === 'bid' && S.g.phase === 'aidrum') S.g.phase = 'teams';
     if (S.g && S.g.mode === 'vibe') { if (!Array.isArray(S.g.hist)) S.g.hist = []; if (!Array.isArray(S.g.players)) { S.g.players = []; S.g.rosters = [[], []]; } }
     if (S.screen === 'game' && (!S.g || !GAME[S.g.mode])) S.screen = 'home';
     if ((S.screen === 'setup' || S.screen === 'game') && !MODES[S.mode]) S.screen = 'home';

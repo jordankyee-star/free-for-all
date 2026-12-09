@@ -65,6 +65,21 @@ for (const c of C.cats) {
 }
 for (const id in H) if (!C.cats.some(c => c.id === id)) bad(`hints for unknown category ${id}`);
 
+// ---- AI rankings: every Blind Rank card is ranked exactly once; draft lists cover their category too ----
+vm.runInNewContext(fs.readFileSync(path.join(root, 'ai.js'), 'utf8'), sandbox);
+const AIR = sandbox.window.FFA_AI || { rank: {}, draft: {} };
+let aiCount = 0;
+for (const kind of ['rank', 'draft']) {
+  for (const id in AIR[kind]) {
+    const c = C.cats.find(x => x.id === id);
+    if (!c) { bad(`ai ${kind}: unknown category ${id}`); continue; }
+    const items = c.items.split('|').map(s => s.trim()), list = AIR[kind][id].split('|');
+    if (list.length !== items.length || new Set(list).size !== list.length || list.some(w => !items.includes(w))) bad(`ai ${kind} ${id}: list does not match the category's cards (run node tools/build-ai.js)`);
+    aiCount += list.length;
+  }
+}
+for (const c of C.cats) if (c.m.includes('r') && !AIR.rank[c.id]) bad(`ai: no ranking for ${c.id}`);
+
 const pairKeys = new Set();
 for (const p of C.spectra) {
   if (!Array.isArray(p) || p.length !== 2 || !p[0] || !p[1]) bad('bad spectrum ' + JSON.stringify(p));
@@ -95,6 +110,33 @@ t('maxBid keeps $1 per empty spot', () => {
   assert.strictEqual(L.maxBid(4, 4), 1);
   assert.strictEqual(L.maxBid(50, 0), 0);
 });
+t('auction: turns, passes and the winner', () => {
+  const P = (money, picks) => ({ money, team: new Array(picks).fill({}) });
+  let ps = [P(10, 0), P(10, 0), P(10, 0)];
+  let lot = L.lotNew(ps, 3, 1);
+  assert.strictEqual(lot.turn, 1);                                   // the starting player opens
+  assert.ok(L.lotBid(lot, ps, 3, 1)); assert.strictEqual(lot.turn, 2);
+  assert.ok(!L.lotBid(lot, ps, 3, 1));                               // must top the bid
+  assert.ok(!L.lotBid(lot, ps, 3, 9));                               // max is $8 with 3 spots open
+  assert.ok(L.lotBid(lot, ps, 3, 3)); assert.strictEqual(lot.turn, 0);
+  assert.ok(L.lotPass(lot, ps, 3)); assert.strictEqual(lot.turn, 1); // back to player 1, skipping the one who passed
+  assert.ok(L.lotPass(lot, ps, 3));
+  assert.strictEqual(lot.done, 'sold'); assert.strictEqual(lot.high, 2); assert.strictEqual(lot.bid, 3);
+  // everyone passes with no bid: nobody gets it
+  lot = L.lotNew(ps, 3, 0); L.lotPass(lot, ps, 3); L.lotPass(lot, ps, 3); L.lotPass(lot, ps, 3);
+  assert.strictEqual(lot.done, 'none');
+  // full teams and players who can't top the bid sit out on their own
+  ps = [P(5, 3), P(2, 1), P(4, 0)];
+  lot = L.lotNew(ps, 3, 0);
+  assert.deepStrictEqual(lot.out, [0]); assert.strictEqual(lot.turn, 1);
+  L.lotBid(lot, ps, 3, 1);                                           // player 1 can only ever bid $1 (2 spots, $2)
+  L.lotBid(lot, ps, 3, 2);
+  assert.strictEqual(lot.done, 'sold'); assert.strictEqual(lot.high, 2);
+  // only one player still needs cards: they can take it for $1
+  ps = [P(0, 3), P(3, 2)];
+  lot = L.lotNew(ps, 3, 0);
+  assert.strictEqual(lot.turn, 1); L.lotBid(lot, ps, 3, 1); assert.strictEqual(lot.done, 'sold');
+});
 t('maxImposters', () => {
   assert.deepStrictEqual([3, 4, 5, 6, 7, 9].map(L.maxImposters), [1, 1, 2, 2, 3, 3]);
 });
@@ -103,6 +145,11 @@ t('tally', () => {
   assert.deepStrictEqual(L.tally([0, 1], 2).winners, [0, 1]);
 });
 t('rankOf', () => { assert.deepStrictEqual(L.rankOf([2, 0, 1]), [2, 3, 1]); });
+t('rankMatch', () => {
+  assert.strictEqual(L.rankMatch([1, 2, 3, 4, 5], [1, 2, 3, 4, 5]), 100);
+  assert.strictEqual(L.rankMatch([1, 2, 3, 4, 5], [5, 4, 3, 2, 1]), 0);
+  assert.strictEqual(L.rankMatch([1, 2, 3, 4, 5], [1, 2, 3, 5, 4]), 83);
+});
 t('rankStats', () => {
   const s = L.rankStats([[1, 2, 3, 4, 5], [1, 2, 3, 5, 4], [5, 4, 3, 2, 1]]);
   assert.strictEqual(s.pair.a, 0); assert.strictEqual(s.pair.b, 1);
@@ -129,5 +176,6 @@ t('shuffle keeps items', () => {
 console.log(`${C.cats.length} categories, ${total} cards, ${C.spectra.length} Vibe Check scales`);
 console.log(`per game: Imposter ${perMode.i}, Forehead ${perMode.h}, Blind Rank ${perMode.r}, Bid Draft ${perMode.d}`);
 console.log(`${hintCount} imposter word hints`);
+console.log(`${aiCount} AI-ranked cards`);
 console.log(problems ? `${problems} problem(s)` : 'all checks passed');
 process.exit(problems ? 1 : 0);

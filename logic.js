@@ -47,6 +47,39 @@
   // Bid Draft: you must keep $1 for every empty spot after this one.
   L.maxBid = function (money, slotsLeft) { return slotsLeft <= 0 ? 0 : Math.max(0, money - (slotsLeft - 1)); };
 
+  // Bid Draft auction. Everyone starts with $10. For each card, players take turns around the table:
+  // raise the bid or pass. Passing drops you out of that card, and so does not being able to top the bid.
+  // When only the top bidder is left, they win it; if everyone passes with no bid, nobody gets it.
+  // lot = { bid, high (player index or null), out: [player indexes], turn (player index or null), done: null | 'sold' | 'none' }
+  L.BID_BUDGET = 10;
+  var canTop = function (p, slots, bid) { return L.maxBid(p.money, slots - p.team.length) > bid; };
+  L.lotSettle = function (lot, ps, slots, from) {
+    ps.forEach(function (p, i) { if (i !== lot.high && lot.out.indexOf(i) < 0 && !canTop(p, slots, lot.bid)) lot.out.push(i); });
+    var n = ps.length, next = null;
+    for (var k = 0; k < n && next == null; k++) {
+      var i = (from + k) % n;
+      if (i !== lot.high && lot.out.indexOf(i) < 0) next = i;
+    }
+    lot.turn = next;
+    lot.done = next != null ? null : lot.high == null ? 'none' : 'sold';
+    return lot;
+  };
+  L.lotNew = function (ps, slots, first) { return L.lotSettle({ bid: 0, high: null, out: [], turn: null, done: null }, ps, slots, first || 0); };
+  L.lotBid = function (lot, ps, slots, amount) {
+    var i = lot.turn;
+    if (lot.done || i == null || amount <= lot.bid || amount > L.maxBid(ps[i].money, slots - ps[i].team.length)) return false;
+    lot.bid = amount; lot.high = i;
+    L.lotSettle(lot, ps, slots, (i + 1) % ps.length);
+    return true;
+  };
+  L.lotPass = function (lot, ps, slots) {
+    var i = lot.turn;
+    if (lot.done || i == null) return false;
+    lot.out.push(i);
+    L.lotSettle(lot, ps, slots, (i + 1) % ps.length);
+    return true;
+  };
+
   // Votes: winners are everyone tied on the most votes.
   L.tally = function (votes, n) {
     var t = []; for (var i = 0; i < n; i++) t.push(0);
@@ -64,6 +97,11 @@
     return r;
   };
   L.maxRankDist = function (n) { var d = 0; for (var i = 1; i <= n; i++) d += Math.abs(2 * i - n - 1); return d; };
+  // How alike two rankings are: 100 = identical, 0 = exactly reversed.
+  L.rankMatch = function (a, b) {
+    var d = a.reduce(function (s, v, k) { return s + Math.abs(v - b[k]); }, 0);
+    return Math.round(100 * (1 - d / (L.maxRankDist(a.length) || 1)));
+  };
   L.rankStats = function (res) {
     var P = res.length, N = res[0].length, i;
     var avg = [];

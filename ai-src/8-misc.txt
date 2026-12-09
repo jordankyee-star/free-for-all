@@ -1,0 +1,507 @@
+## rank fruitveg
+Mango
+Strawberry
+Watermelon
+Pineapple
+Peach
+Grapes
+Cherry
+Blueberry
+Raspberry
+Banana
+Apple
+Orange
+Corn
+Sweet potato
+Potato
+Avocado
+Kiwi
+Lychee
+Nectarine
+Blackberry
+Pomegranate
+Passion fruit
+Honeydew
+Cantaloupe
+Pear
+Tangerine
+Dragon fruit
+Coconut
+Plum
+Apricot
+Guava
+Papaya
+Carrot
+Tomato
+Bell pepper
+Mushroom
+Garlic
+Onion
+Edamame
+Butternut squash
+Fig
+Persimmon
+Jackfruit
+Starfruit
+Broccoli
+Peas
+Green beans
+Cucumber
+Pumpkin
+Asparagus
+Zucchini
+Spinach
+Lemon
+Lime
+Grapefruit
+Cranberry
+Olive
+Jalapeño
+Artichoke
+Cauliflower
+Squash
+Bok choy
+Lettuce
+Leek
+Ginger
+Cilantro
+Brussels sprouts
+Kale
+Celery
+Cabbage
+Eggplant
+Rhubarb
+Beet
+Turnip
+Radish
+Okra
+Durian
+
+## rank holidays
+Christmas
+Your birthday
+Halloween
+Thanksgiving
+Last day of school
+New Year's Eve
+Fourth of July
+Christmas Eve
+First day of summer
+Easter
+Friendsgiving
+Super Bowl Sunday
+Lunar New Year
+Diwali
+Hanukkah
+Día de los Muertos
+Valentine's Day
+St. Patrick's Day
+Mardi Gras
+Cinco de Mayo
+New Year's Day
+Mother's Day
+Father's Day
+Holi
+Eid al-Fitr
+Oktoberfest
+April Fools' Day
+National Pizza Day
+National Ice Cream Day
+National Donut Day
+Star Wars Day
+Pi Day
+Black Friday
+Memorial Day
+Labor Day
+Juneteenth
+Martin Luther King Jr. Day
+Veterans Day
+Presidents' Day
+Kwanzaa
+Passover
+Rosh Hashanah
+Ramadan
+Boxing Day
+Canada Day
+Bastille Day
+Guy Fawkes Night
+Talk Like a Pirate Day
+Leap Day
+Earth Day
+Cyber Monday
+Groundhog Day
+Arbor Day
+
+## rank memes
+Rickroll
+Distracted boyfriend
+This is fine
+Doge
+Drakeposting
+Woman yelling at a cat
+Spider-Man pointing
+Surprised Pikachu
+Mocking SpongeBob
+Grumpy Cat
+Success Kid
+Nyan Cat
+Stonks
+Hide the Pain Harold
+Evil Kermit
+Kermit sipping tea
+Two buttons
+Galaxy brain
+Is this a pigeon?
+One does not simply
+Change my mind
+Disaster Girl
+Gigachad
+Coffin dance
+Moo Deng
+Chill guy
+Bernie's mittens
+Pedro the raccoon
+Ice Bucket Challenge
+Charlie bit my finger
+Keyboard Cat
+Dramatic chipmunk
+Leeroy Jenkins
+Big Chungus
+Pickle Rick
+Baby Yoda
+It's corn!
+Storming Area 51
+Florida Man
+Damn Daniel
+Salt Bae
+Bad Luck Brian
+Sad Keanu
+Cheems
+Bonk
+Trollface
+Rage comics
+Harlem Shake
+Gangnam Style
+Mannequin challenge
+Bottle flip
+Grimace Shake
+Duolingo owl
+Thinking about the Roman Empire
+Very demure, very mindful
+Girl dinner
+Sus
+Touch grass
+Main character energy
+Numa Numa
+Chocolate Rain
+Planking
+Dabbing
+Hit the griddy
+OK boomer
+Karen
+Rizz
+Delulu
+No cap
+It's giving
+Slay
+Bussin
+Sigma
+Mewing
+Ohio
+NPC streams
+Labubu
+Chipi chipi chapa chapa
+Tralalero Tralala
+Ballerina Cappuccina
+Bombardiro Crocodilo
+Tung Tung Tung Sahur
+Brainrot
+6-7
+Skibidi Toilet
+
+## rank island
+A survival expert
+Bear Grylls
+Water filter
+Machete
+Lighter
+Swiss Army knife
+Pocket knife
+Fishing net
+Fishing rod
+A doctor
+First aid kit
+Satellite phone
+Tarp
+Axe
+Rope
+Cooking pot
+Water jug
+Flare gun
+Medicine
+Tent
+Mosquito net
+Spear
+Bow and arrow
+Shovel
+Duct tape
+Magnifying glass
+Flashlight
+Solar charger
+Hand-crank radio
+Inflatable raft
+A boat motor
+Life jacket
+Kayak
+A chef
+Gordon Ramsay
+Sunscreen
+Bug spray
+Sleeping bag
+Blanket
+Hammock
+Boots
+Hat
+Salt
+Seeds
+Chickens
+A goat
+Snorkel gear
+Compass
+Map
+Whistle
+Mirror
+Binoculars
+Telescope
+Your dog
+Your best friend
+A year of snacks
+Peanut butter
+Soap
+Toothbrush
+Toilet paper
+Grill
+Cooler
+Coffee
+Chocolate
+Hot sauce
+Sunglasses
+Pillow
+Volleyball
+MrBeast
+Journal
+A good book
+Deck of cards
+Board games
+Guitar
+Harmonica
+Camera
+Bluetooth speaker
+Surfboard
+
+## rank apocalypse
+Daryl Dixon
+Rick Grimes
+Michonne
+Joel from The Last of Us
+Ellie from The Last of Us
+Leon Kennedy
+John Wick
+Rambo
+Doom Slayer
+Master Chief
+The Terminator
+Kratos
+Saitama
+Goku
+Bear Grylls
+Ellen Ripley
+Sarah Connor
+A Navy SEAL
+Wolverine
+Katniss Everdeen
+Lara Croft
+Levi Ackerman
+Thor
+Hulk
+Batman
+Jason Bourne
+Captain America
+Black Widow
+Eleven
+Gandalf
+Aragorn
+Legolas
+MacGyver
+Indiana Jones
+James Bond
+Chuck Norris
+Dwayne Johnson
+Keanu Reeves
+Steve from Minecraft
+Mulan
+Naruto
+Tanjiro
+Spider-Man
+Yoda
+Han Solo
+Chewbacca
+Luke Skywalker
+Hermione Granger
+Harry Potter
+Wednesday Addams
+Kevin McCallister
+Sherlock Holmes
+A grizzly bear
+A gorilla
+A honey badger
+Mike Tyson
+Ronda Rousey
+Rocky Balboa
+A farmer
+A nurse
+An engineer
+A mechanic
+A pilot
+Usain Bolt
+Simone Biles
+LeBron James
+Shaquille O'Neal
+Tom Brady
+Jack Sparrow
+Hagrid
+Shrek
+Gordon Ramsay
+Your grandma
+Your mom
+Your PE teacher
+Your best friend
+A golden retriever
+Mario
+Ash Ketchum
+Elon Musk
+MrBeast
+Taylor Swift
+Dora the Explorer
+Bob Ross
+SpongeBob
+Mr. Bean
+
+## rank lottery
+Paying off your parents' house
+Investing it all
+College for the whole family
+Starting a business
+World trip for a year
+Mansion
+Charity foundation
+Private island
+Malibu beach house
+NYC penthouse
+Trip to space
+Private concert with your favorite artist
+Courtside season tickets
+Ultimate gaming setup
+Home movie theater
+Pool with a waterslide
+Private chef
+Lamborghini
+Ferrari
+Buying all your friends cars
+First-class flights forever
+Yacht
+Private jet
+Lifetime Disney pass
+Indoor basketball court
+Arcade room
+Recording studio
+Ski chalet
+Infinity pool
+Rooftop hot tub
+Spa at home
+Personal trainer
+Treehouse mansion
+Castle in Scotland
+Horse ranch
+Vineyard
+Car collection
+Your own restaurant
+Buying a sports team
+Space hotel stay
+Movie cameo
+Helicopter
+Tesla Cybertruck
+Bowling alley at home
+Climbing wall
+Trampoline park at home
+Waterpark at home
+Concert in your backyard
+Giant LEGO room
+Sneaker vault
+Mega closet
+Designer wardrobe
+Personal stylist
+Personal chauffeur
+Personal butler
+Hiring a celebrity chef
+Rolex
+Aquarium wall
+Candy room
+Lifetime supply of pizza
+Private racetrack
+Submarine
+Bodyguards
+Diamond chain
+Golden toilet
+
+## rank chores
+Walking the dog
+Feeding the pets
+Watering plants
+Cooking dinner
+Grocery shopping
+Packing lunches
+Unloading groceries
+Making the bed
+Wiping counters
+Emptying the dishwasher
+Washing the car
+Folding clothes
+Laundry
+Putting away laundry
+Washing the dog
+Babysitting siblings
+Vacuuming
+Sweeping
+Matching socks
+Taking out the trash
+Sorting recycling
+Dusting
+Raking leaves
+Mowing the lawn
+Assembling IKEA furniture
+Decluttering the closet
+Cleaning your room
+Changing the sheets
+Painting a fence
+Cleaning the pool
+Doing the dishes
+Cleaning windows
+Mopping
+Cleaning the microwave
+Organizing the garage
+Taking down Christmas decorations
+Ironing
+Weeding the garden
+Shoveling snow
+Scrubbing pots
+Fixing a leaky faucet
+Defrosting the freezer
+Cleaning the fridge
+Scrubbing the shower
+Cleaning gutters
+Cleaning the oven
+Picking up dog poop
+Cleaning the litter box
+Unclogging a drain
+Cleaning the toilet

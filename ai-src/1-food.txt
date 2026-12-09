@@ -1,0 +1,485 @@
+## rank fastfood
+Chick-fil-A
+In-N-Out
+Raising Cane's
+Chipotle
+Texas Roadhouse
+Five Guys
+Jersey Mike's
+Whataburger
+Popeyes
+Shake Shack
+Culver's
+Olive Garden
+Panda Express
+Taco Bell
+Wingstop
+Dave's Hot Chicken
+McDonald's
+Cook Out
+Wendy's
+Starbucks
+Krispy Kreme
+Domino's
+Buffalo Wild Wings
+P.F. Chang's
+Cracker Barrel
+Waffle House
+Panera Bread
+Firehouse Subs
+Zaxby's
+Bojangles
+Crumbl
+Dairy Queen
+Cinnabon
+Auntie Anne's
+Dunkin'
+KFC
+Sonic
+Qdoba
+Burger King
+Chili's
+IHOP
+Pizza Hut
+Jimmy John's
+Steak 'n Shake
+El Pollo Loco
+Red Lobster
+Applebee's
+Papa John's
+Smoothie King
+Subway
+Arby's
+Tim Hortons
+Del Taco
+Jack in the Box
+Little Caesars
+Denny's
+Carl's Jr.
+Hardee's
+Checkers
+White Castle
+
+## rank food
+Pizza
+Steak
+Sushi
+Tacos
+Cheeseburger
+Fried chicken
+Korean BBQ
+BBQ ribs
+Lasagna
+Ramen
+Mac and cheese
+Burrito
+Butter chicken
+Chicken parm
+Philly cheesesteak
+Buffalo wings
+Lobster roll
+Dumplings
+Pad Thai
+Pho
+Spaghetti
+Nachos
+Pancakes
+French fries
+Cheesecake
+Chocolate chip cookie
+Brownie
+Ice cream
+Lobster
+Fried rice
+Chicken curry
+Quesadilla
+Enchiladas
+Shawarma
+Gyro
+Bibimbap
+Poke bowl
+Garlic bread
+Mozzarella sticks
+Bacon
+Waffles
+French toast
+Churros
+Tiramisu
+Pulled pork
+Chicken nuggets
+Grilled cheese
+Mashed potatoes
+Fish and chips
+Meatballs
+Calzone
+Donut
+Milkshake
+Apple pie
+Shrimp cocktail
+Crepes
+Banana split
+S'mores
+Paella
+Risotto
+Egg rolls
+Empanada
+Tamales
+Chicken pot pie
+Croissant
+Clam chowder
+Gumbo
+Chili
+Funnel cake
+Soft pretzel
+Cupcake
+Hot dog
+Corn dog
+Onion rings
+Macarons
+Falafel
+Pierogi
+Fondue
+Baked potato
+Corn on the cob
+Omelette
+Hash browns
+Peanut butter and jelly
+Popcorn
+Bagel
+Meatloaf
+Tomato soup
+Avocado toast
+Cotton candy
+Popsicle
+Caesar salad
+
+## rank snacks
+Reese's Cups
+Snickers
+KitKat
+Twix
+M&M's
+Peanut M&M's
+Doritos
+Flamin' Hot Cheetos
+Sour Patch Kids
+Skittles
+Oreos
+Takis
+Cheez-It
+Ferrero Rocher
+Kinder Bueno
+Pringles
+Cheetos
+Starburst
+Lindor truffles
+Haribo goldbears
+Gushers
+Hi-Chew
+Sour Skittles
+Lay's
+Ruffles
+Goldfish
+Swedish Fish
+Nerds
+Rice Krispies Treats
+Twizzlers
+Chex Mix
+Gummy bears
+Milky Way
+Toblerone
+Butterfinger
+Fruit by the Foot
+Pop-Tarts
+Chips Ahoy
+3 Musketeers
+Dippin' Dots
+Fritos
+SunChips
+Funyuns
+Almond Joy
+Fruit snacks
+Hershey's bar
+Jolly Ranchers
+Warheads
+Airheads
+Mike and Ike
+Hot Tamales
+Pretzels
+Trail mix
+Swiss Rolls
+Junior Mints
+Whoppers
+Milk Duds
+York Peppermint Pattie
+Nutter Butters
+Cracker Jack
+Twinkies
+Ding Dongs
+Bugles
+Teddy Grahams
+Laffy Taffy
+Ring Pop
+Push Pop
+Pop Rocks
+Animal crackers
+PayDay
+Baby Ruth
+Life Savers
+Tootsie Roll
+Peeps
+Candy corn
+
+## rank breakfast
+Pancakes
+Bacon
+Chicken and waffles
+Breakfast burrito
+Waffles
+French toast
+Cinnamon rolls
+Hash browns
+Biscuits and gravy
+Breakfast sandwich
+Eggs Benedict
+Chocolate chip pancakes
+Scrambled eggs
+Breakfast tacos
+Sausage links
+Steak and eggs
+Donuts
+Omelette
+Crepes
+Croissant
+Bagel with cream cheese
+Breakfast pizza
+Avocado toast
+Blueberry muffin
+Banana bread
+Hot cocoa
+Orange juice
+Shakshuka
+Huevos rancheros
+Coffee cake
+Smoothie bowl
+Yogurt parfait
+Bagel and lox
+Sunny-side-up eggs
+Danish
+Fruit salad
+Cereal
+Buttered toast
+Pop-Tarts
+Scones
+Toaster waffles
+Grits
+Corned beef hash
+Granola
+Oatmeal
+
+## rank drinks
+Water
+Coca-Cola
+Lemonade
+Dr Pepper
+Sweet tea
+Orange juice
+Iced latte
+Coffee
+Chocolate milk
+Bubble tea
+Sprite
+Milkshake
+Arnold Palmer
+Root beer
+Iced tea
+Hot chocolate
+Smoothie
+Gatorade
+Pepsi
+Frappuccino
+Apple juice
+Arizona Iced Tea
+Mountain Dew
+Sparkling water
+Pink lemonade
+Strawberry milk
+Capri Sun
+Cappuccino
+Milk
+Fanta
+Ginger ale
+Horchata
+Matcha latte
+Chai latte
+Celsius
+Apple cider
+Shirley Temple
+Slurpee
+Fruit punch
+Cream soda
+Body Armor
+Red Bull
+Snapple
+Coconut water
+Green tea
+Kool-Aid
+Powerade
+Hawaiian Punch
+Espresso
+LaCroix
+Monster
+Grape soda
+Vitamin Water
+Cranberry juice
+Eggnog
+Kombucha
+Yoo-hoo
+Prime
+
+## rank icecream
+Cookie dough
+Cookies and cream
+Mint chocolate chip
+Salted caramel
+Chocolate fudge brownie
+Peanut butter cup
+Moose tracks
+Chocolate
+Vanilla
+Birthday cake
+Strawberry
+Butter pecan
+Rocky road
+Cake batter
+Coffee
+Pistachio
+Double chocolate
+Strawberry cheesecake
+S'mores
+Caramel swirl
+Mango
+Toffee crunch
+Black raspberry
+Chocolate chip
+Dulce de leche
+French vanilla
+Neapolitan
+Red velvet
+Key lime pie
+Coconut
+Black cherry
+Matcha green tea
+Raspberry swirl
+Orange creamsicle
+Rainbow sherbet
+Cotton candy
+Ube
+Cherry vanilla
+Peppermint
+Pumpkin
+Banana
+Maple walnut
+Lemon sorbet
+Superman
+Blue moon
+Bubble gum
+Cinnamon
+Honey lavender
+Rum raisin
+
+## rank pizza
+Pepperoni
+Extra cheese
+Italian sausage
+Bacon
+Mushrooms
+Fresh basil
+Hot honey
+Buffalo chicken
+BBQ chicken
+Grilled chicken
+Meatballs
+Ricotta
+Caramelized onions
+Jalapeños
+Onions
+Pesto
+Roasted garlic
+Pineapple
+Ham
+Prosciutto
+Green peppers
+Salami
+Fresh tomatoes
+Spinach
+Black olives
+Banana peppers
+Ground beef
+Steak
+Chorizo
+Roasted red peppers
+Red onion
+Sun-dried tomatoes
+Feta
+Goat cheese
+Kalamata olives
+Arugula
+Ranch drizzle
+Truffle oil
+Artichokes
+Green olives
+Mac and cheese
+Shrimp
+Broccoli
+Fried egg
+Corn
+French fries
+Hot dog slices
+Pickles
+Anchovies
+
+## rank cereal
+Cinnamon Toast Crunch
+Reese's Puffs
+Lucky Charms
+Frosted Flakes
+Fruity Pebbles
+Honey Nut Cheerios
+Cocoa Pebbles
+Froot Loops
+Cap'n Crunch
+Crunch Berries
+Cocoa Puffs
+Apple Jacks
+Golden Grahams
+Cookie Crisp
+French Toast Crunch
+Honey Bunches of Oats
+Krave
+Trix
+Oreo O's
+Peanut Butter Crunch
+Cinnamon Life
+Frosted Mini-Wheats
+Waffle Crisp
+Count Chocula
+Corn Pops
+Honeycomb
+Chocolate Cheerios
+Cocoa Krispies
+Rice Krispies
+Life
+Cheerios
+Kix
+Golden Crisp
+Honey Smacks
+Corn Chex
+Rice Chex
+Special K
+Corn Flakes
+Raisin Bran
+Wheaties
+Cracklin' Oat Bran
+Grape-Nuts
+Fiber One
