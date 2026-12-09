@@ -417,7 +417,7 @@ window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); instal
 function installCard() {
   if (framed || standalone() || store.get('hideInstall', false)) return '';
   if (installEvt) return '<div class="install"><p>Install Free For All as an app: full screen, and it works with no signal.</p><div class="row"><button class="btn sm go" data-a="install">Install</button><button class="btn sm ghost" data-a="hideInstall">Not now</button></div></div>';
-  if (isIOS()) return '<div class="install"><p>Put it on your home screen: tap the Share button, then <b>Add to Home Screen</b>. It opens full screen and works with no signal.</p><div class="row"><button class="btn sm ghost" data-a="hideInstall">Got it</button></div></div>';
+  if (isIOS()) return '<div class="install"><p>Put it on your home screen: tap Safari\'s Share button, then <b>Add to Home Screen</b>. It opens full screen and works with no signal.</p><div class="row"><button class="btn sm ghost" data-a="hideInstall">Got it</button></div></div>';
   return '';
 }
 A.install = () => {
@@ -428,6 +428,19 @@ A.install = () => {
 };
 A.hideInstall = () => { store.set('hideInstall', true); render(); };
 
+/* ---------- send the app to friends ---------- */
+// Always the public website, even from another copy of the app (a claude.ai link needs a Claude sign-in).
+const SITE = 'https://jordankyee-star.github.io/free-for-all/';
+const SHARE_ICO = '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3M7 8l5-5 5 5"/><path d="M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/></svg>';
+// The phone's own share menu (AirDrop, Messages, Snapchat...). No share menu, or it fails? Copy the link instead.
+A.share = () => {
+  const copy = () => copyText(SITE, 'Link copied. Paste it to your friends');
+  SFX.pop(); buzz('pop');
+  if (!navigator.share) { copy(); return; }
+  navigator.share({ title: 'Free For All', text: 'Free party games for your phone: Imposter, Vibe Check, Bid Draft, Blind Rank and Forehead Frenzy. No ads, every category unlocked.', url: SITE })
+    .catch(e => { if (!e || e.name !== 'AbortError') copy(); });
+};
+
 /* ---------- home, players, categories ---------- */
 V.home = () => `
   <header>
@@ -436,6 +449,7 @@ V.home = () => `
     ${installCard()}
   </header>
   <section class="decks" aria-label="Games">${ORDER.map(k => { const m = MODES[k]; return `<button class="deck" style="--c:${m.color}" data-a="setup" data-v="${k}"><span><span class="deck-name">${m.name}</span><span class="deck-blurb">${m.blurb}</span><span class="deck-meta">${m.meta}</span></span><svg viewBox="0 0 160 120" aria-hidden="true"><use href="#${m.art}"/></svg></button>`; }).join('')}</section>
+  <button class="btn sendbtn" data-a="share">${SHARE_ICO}Send to friends</button>
   <nav class="util" aria-label="More">
     <button class="btn ghost sm" data-a="go" data-v="players">Players · ${S.players.length}</button>
     <button class="btn ghost sm" data-a="go" data-v="cats">Categories · ${allCats().length}</button>
