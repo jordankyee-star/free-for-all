@@ -295,6 +295,8 @@ function hxDress(root) {
   els.forEach(el => {
     if (el.querySelector(':scope > [data-hx]')) return;
     if (getComputedStyle(el).position === 'static') el.style.position = 'relative';
+    // Keep the label inside its own button's layer, so a sticky bar or sheet drawn over the button also gets the tap.
+    el.style.isolation = 'isolate';
     el.insertAdjacentHTML('beforeend', '<label data-hx aria-hidden="true"><input type="checkbox" switch></label>');
   });
 }
@@ -1504,10 +1506,11 @@ function renderModal() {
   if (!m || !MODAL[m.t]) { modalEl.innerHTML = ''; T.modalKey = null; return; }
   // Keep the sheet's scroll spot (and skip the slide-in) when it redraws after a tap inside it.
   const key = [m.t, m.mode, m.m, m.id].join('|'), same = T.modalKey === key;
-  const prev = modalEl.querySelector('.sheet'), keep = same && prev ? prev.scrollTop : 0;
+  const prev = modalEl.querySelector('.sheet-body'), keep = same && prev ? prev.scrollTop : 0;
   const mode = MODES[m.mode] ? m.mode : (S.screen === 'setup' || S.screen === 'game') && MODES[S.mode] ? S.mode : null;
-  modalEl.innerHTML = `<div class="scrim" data-a="closeModal"></div><div class="sheet${same ? '' : ' anim'}" role="dialog" aria-modal="true" style="--c:${mode ? MODES[mode].color : 'var(--gold)'}"><button class="x" data-a="closeModal" aria-label="Close">×</button>${MODAL[m.t](m)}</div>`;
-  if (keep) modalEl.querySelector('.sheet').scrollTop = keep;
+  // The × sits on the sheet itself and only the body scrolls, so the × never scrolls out of reach.
+  modalEl.innerHTML = `<div class="scrim" data-a="closeModal"></div><div class="sheet${same ? '' : ' anim'}" role="dialog" aria-modal="true" style="--c:${mode ? MODES[mode].color : 'var(--gold)'}"><button class="x" data-a="closeModal" aria-label="Close">×</button><div class="sheet-body">${MODAL[m.t](m)}</div></div>`;
+  if (keep) modalEl.querySelector('.sheet-body').scrollTop = keep;
   T.modalKey = key;
 }
 
@@ -1528,6 +1531,13 @@ document.addEventListener('click', e => {
   if (!t || t.disabled) return;
   const f = A[t.dataset.a];
   if (!f) return;
+  // A second tap on the same spot right after the screen changed is a slip (a double tap), not a choice:
+  // without this, a double tap on "Bid" or "Pass" would also bid or pass for the next player.
+  if (e.detail > 0) {
+    const now = performance.now(), last = T.tap;
+    if (last && now - last.t < 320 && last.el !== t && Math.abs(e.clientX - last.x) < 40 && Math.abs(e.clientY - last.y) < 40) { e.preventDefault(); return; }
+    T.tap = { t: now, x: e.clientX, y: e.clientY, el: t };
+  }
   // The haptic label's own click must go through: flipping its switch is what makes the phone tick.
   if (!el.hasAttribute('data-hx')) e.preventDefault();
   withFeedback(() => f(t.dataset.v, t, e));

@@ -101,7 +101,9 @@ input:focus,textarea:focus{outline:3px solid var(--c);outline-offset:1px}
 .opt+.opt{margin-top:16px}
 .opt .lbl2{margin-top:0}
 .quick{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:12px;font-weight:800;font-size:14px;color:var(--muted)}
-.cta{position:sticky;bottom:0;z-index:5;margin-top:auto;padding:14px 0 4px;background:linear-gradient(rgba(35,56,224,0),var(--bg) 24%)}
+/* Bottom action bar: solid, clear of the iPhone home bar, with a fade above it that taps pass straight through */
+.cta{position:sticky;bottom:0;z-index:5;margin-top:auto;padding:10px 0 max(4px,env(safe-area-inset-bottom));background:var(--bg)}
+.cta::before{content:"";position:absolute;left:0;right:0;bottom:100%;height:18px;background:linear-gradient(rgba(35,56,224,0),var(--bg));pointer-events:none}
 .why{margin-top:8px;text-align:center;font-weight:800;color:#fff}
 .stage{flex:1;display:flex;flex-direction:column;justify-content:center;gap:16px;padding:6px 0 10px}
 .kick{font-weight:800;color:var(--soft)}
@@ -439,7 +441,9 @@ button.slot .st{font-weight:700;opacity:.85}
 
 /* modal, toast, confetti */
 .scrim{position:fixed;inset:0;z-index:80;background:rgba(10,12,50,.62)}
-.sheet{position:fixed;left:50%;bottom:0;z-index:81;transform:translateX(-50%);width:min(600px,100%);max-height:88%;overflow:auto;overscroll-behavior:contain;background:#fff;color:var(--ink);border:3px solid var(--ink);border-bottom:0;border-radius:26px 26px 0 0;padding:20px max(18px,env(safe-area-inset-right)) max(18px,env(safe-area-inset-bottom)) max(18px,env(safe-area-inset-left))}
+/* The sheet itself stays put (so its × never scrolls away); its body scrolls */
+.sheet{position:fixed;left:50%;bottom:0;z-index:81;transform:translateX(-50%);width:min(600px,100%);max-height:88%;display:flex;flex-direction:column;overflow:hidden;background:#fff;color:var(--ink);border:3px solid var(--ink);border-bottom:0;border-radius:26px 26px 0 0}
+.sheet-body{flex:1 1 auto;min-height:0;overflow:auto;overscroll-behavior:contain;padding:20px max(18px,env(safe-area-inset-right)) max(18px,env(safe-area-inset-bottom)) max(18px,env(safe-area-inset-left))}
 .sheet.anim{animation:up .22s ease-out}
 @keyframes up{from{transform:translate(-50%,40px);opacity:0}}
 .sheet h2{font:400 28px/1.1 var(--disp);margin-bottom:12px;padding-right:44px}
@@ -455,17 +459,18 @@ button.slot .st{font-weight:700;opacity:.85}
 .tile.on small{color:var(--ink)}
 .tile.on::after{content:"✓";position:absolute;top:6px;right:9px;font-weight:900}
 .tile[hidden]{display:none}
-.sheet-cta{position:sticky;bottom:0;margin-top:12px;padding:14px 0 2px;background:linear-gradient(rgba(255,255,255,0),#fff 30%)}
+.sheet-cta{position:sticky;bottom:0;z-index:2;margin-top:12px;padding:10px 0 2px;background:#fff}
+.sheet-cta::before{content:"";position:absolute;left:0;right:0;bottom:100%;height:18px;background:linear-gradient(rgba(255,255,255,0),#fff);pointer-events:none}
 @media(min-width:520px){.tiles{grid-template-columns:repeat(3,minmax(0,1fr))}}
 .sheet .steps{margin-bottom:14px}
 .sheet .row{margin-top:16px}
-#toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom));z-index:95;transform:translate(-50%,30px);opacity:0;pointer-events:none;background:var(--ink);color:#fff;font-weight:800;padding:12px 18px;border-radius:14px;transition:.25s;max-width:min(90vw,420px);text-align:center}
+#toast{position:fixed;left:50%;top:calc(12px + env(safe-area-inset-top));z-index:95;transform:translate(-50%,-30px);opacity:0;pointer-events:none;background:var(--ink);color:#fff;font-weight:800;padding:12px 18px;border-radius:14px;transition:.25s;max-width:min(90vw,420px);text-align:center}
 #toast.on{opacity:1;transform:translate(-50%,0)}
 #fx{position:fixed;inset:0;z-index:90;pointer-events:none;overflow:hidden}
 #fx i{position:absolute;top:-18px;width:10px;height:15px;border-radius:2px;animation:fall var(--d) cubic-bezier(.25,.6,.5,1) forwards}
 @keyframes fall{to{transform:translate(var(--dx),110vh) rotate(var(--r))}}
 /* iPhone haptics: a see-through label over each button holds a hidden switch, and Safari ticks when a tap flips it */
-[data-hx]{position:absolute;inset:0;z-index:5;display:block;margin:0;padding:0;border-radius:inherit;cursor:inherit;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+[data-hx]{position:absolute;inset:0;z-index:1;display:block;margin:0;padding:0;border-radius:inherit;cursor:inherit;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
 [data-hx] input{position:absolute;width:1px;height:1px;margin:0;visibility:hidden}
 :disabled>[data-hx]{display:none}
 /* Imposter: drumroll before the verdict */
