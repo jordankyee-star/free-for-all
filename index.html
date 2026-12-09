@@ -384,17 +384,18 @@ button.slot{cursor:pointer;background:rgba(255,255,255,.1);border:3px dashed rgb
 button.slot .sn{background:#fff;color:var(--ink)}
 button.slot .st{font-weight:700;opacity:.85}
 .slot.just{animation:pop .3s cubic-bezier(.2,1.5,.5,1);background:var(--c)}
-.slot.vs{grid-template-columns:42px minmax(0,1fr) auto}
-.slot .you{font:800 13px/1 var(--text);color:var(--muted);white-space:nowrap}
-.dot.ai{background:#fff;border-style:dashed}
-.legend{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
-.lg{display:inline-flex;align-items:center;gap:6px;font-weight:800;font-size:14px}
-.dot{display:inline-grid;place-items:center;min-width:28px;height:28px;padding:0 6px;border-radius:9px;border:2px solid var(--ink);color:var(--ink);font:900 14px/1 var(--text)}
-.cmp{list-style:none;padding:0;display:grid;gap:8px}
-.cmp li{display:grid;grid-template-columns:38px minmax(0,1fr);gap:10px;align-items:start;padding:10px;border-radius:16px;background:#eef0ff}
-.cmp .ci{font-weight:900}
-.cmp .cps{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
-.awards{display:grid;gap:10px}
+/* 1v1 verdict: every card in the AI's order, with the spot each player gave it (gold = closer to the AI, tick = same spot) */
+.duelhead{display:flex;justify-content:space-between;align-items:end;gap:8px;margin:16px 0 8px;color:#fff}
+.duelhead b{max-width:34%;font:400 18px/1.1 var(--disp);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.duelhead span{font-weight:800;font-size:13px;color:var(--soft);text-align:center}
+.duel{list-style:none;padding:0;display:grid;gap:8px}
+.duel li{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;align-items:center;gap:8px}
+.dr{position:relative;display:grid;place-items:center;height:44px;border-radius:12px;border:2px solid rgba(255,255,255,.4);color:#fff;font:400 22px/1 var(--disp)}
+.dr.w{background:var(--c);color:var(--ink);border-color:var(--ink);box-shadow:0 3px 0 var(--ink)}
+.dr.x::after{content:"✓";position:absolute;top:-7px;right:-6px;display:grid;place-items:center;width:18px;height:18px;border-radius:50%;background:#fff;color:var(--ink);border:2px solid var(--ink);font:900 11px/1 var(--text)}
+.dc{display:flex;align-items:center;gap:8px;min-height:48px;padding:6px 10px 6px 6px;border-radius:14px;background:#fff;color:var(--ink);border:2px solid var(--ink)}
+.dc i{flex:none;display:grid;place-items:center;width:32px;height:32px;border-radius:9px;background:var(--ink);color:#fff;font:400 18px/1 var(--disp);font-style:normal}
+.dc b{font-weight:800;font-size:15px;line-height:1.15;overflow-wrap:anywhere}
 .award{padding:12px 14px;border-radius:16px;background:#fff;color:var(--ink);border:3px solid var(--ink);box-shadow:0 4px 0 var(--ink);font-weight:700}
 .award b{display:block;font:400 20px/1.15 var(--disp)}
 

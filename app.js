@@ -20,7 +20,7 @@ const MODES = {
   imp: { name: 'Imposter', color: 'var(--red)', letter: 'i', art: 'spr-imp', meta: '3+ players', blurb: 'Everyone gets the secret word except the imposter. Give clues, bluff, vote them out.' },
   vibe: { name: 'Vibe Check', color: 'var(--pink)', letter: '', art: 'spr-vibe', meta: '2+ players', blurb: 'One clue, one hidden spot on a scale. Get your crew to land on it.' },
   bid: { name: 'Bid Draft', color: 'var(--gold)', letter: 'd', art: 'spr-bid', meta: '1v1 · 2 players', blurb: '$10 each. Bid on cards, build the better team, then go head to head.' },
-  rank: { name: 'Blind Rank', color: 'var(--cyan)', letter: 'r', art: 'spr-rank', meta: '1+ players', blurb: 'Rank each card the moment it shows up. No peeking ahead, no take-backs.' },
+  rank: { name: 'Blind Rank', color: 'var(--cyan)', letter: 'r', art: 'spr-rank', meta: '1v1 · 2 players', blurb: 'Rank the same cards blind, no take-backs. The AI decides whose list wins.' },
   head: { name: 'Forehead Frenzy', color: 'var(--lime)', letter: 'h', art: 'spr-head', meta: '2+ players', blurb: 'Phone on your forehead. Friends shout clues. Beat the clock.' }
 };
 const ORDER = ['imp', 'vibe', 'bid', 'rank', 'head'];
@@ -46,11 +46,11 @@ const RULES = {
     'When both teams are full, compare them head to head. The AI can judge it pick by pick, best pick against best pick, or a friend can pick the winner.'
   ], tip: 'Tapped the wrong thing? Undo goes back one tap at a time. Nobody wants a card? Skip it.' },
   rank: { title: 'How to play Blind Rank', steps: [
-    'Cards show up one at a time. Put each one in a ranking spot the moment you see it.',
-    'No moving things later and no peeking at what comes next. That is where the pain comes from.',
-    'Play together and fight over every spot, or pass the phone so everyone ranks the same cards in secret.',
-    'In pass mode you find out who agrees with the group, who has the hottest takes and who shares a brain.'
-  ], tip: '' },
+    "It's 1v1. You both rank the same cards, in the same order, in secret.",
+    'Cards show up one at a time. Put each one in a ranking spot the moment you see it. No moving things later and no peeking at what comes next.',
+    'When you finish, hand the phone over without showing your list.',
+    'The AI ranked every card too. Whoever’s list is closest to the AI’s wins. If that’s level, the most cards in exactly the AI’s spot wins.'
+  ], tip: 'Think the AI is wrong? The results show where each of you and the AI put every card.' },
   head: { title: 'How to play Forehead Frenzy', steps: [
     'The guesser holds the phone sideways on their forehead, screen facing out.',
     'Everyone else gives clues: describe it, act it out, hum it. No saying the word or any part of it.',
@@ -75,7 +75,8 @@ function hintFor(catId, word) {
   return c && c.hints && typeof c.hints[word] === 'string' ? c.hints[word] : null;
 }
 function customCats() {
-  return S.custom.map(c => ({ id: c.id, name: c.name, emoji: c.emoji || '⭐', modes: 'ihrd', rank: '1 = best', draft: 'Draft the best lineup from ' + c.name + '.', items: c.items, custom: true }));
+  // Not in Blind Rank: its winner is decided by the AI's ranking, and only the built-in categories have one.
+  return S.custom.map(c => ({ id: c.id, name: c.name, emoji: c.emoji || '⭐', modes: 'ihd', rank: '1 = best', draft: 'Draft the best lineup from ' + c.name + '.', items: c.items, custom: true }));
 }
 function allCats() { return customCats().concat(BUILTIN); }
 function catById(id) { return allCats().find(c => c.id === id) || null; }
@@ -113,7 +114,8 @@ const DEF = {
   imp: { cats: [], imps: 1, hint: 'word', timer: 0 },
   vibe: { teams: false, rounds: 8, trounds: 5, t1: 'Team 1', t2: 'Team 2' },
   bid: { cat: 'heroes', slots: 5, p1: '', p2: '' },
-  rank: { cat: 'fastfood', size: 7, solo: true },
+  rank: { cat: 'fastfood', size: 7 },
+  vs: { p1: '', p2: '' },
   head: { cats: [], time: 60, rot: 1 }
 };
 const asArr = (v, d) => Array.isArray(v) ? v : d;
@@ -132,6 +134,8 @@ S.cfg.imp.cats = asArr(S.cfg.imp.cats, []);
 S.cfg.head.cats = asArr(S.cfg.head.cats, []);
 // Word hints became the default; move anyone still on the old default over once.
 if (S.cfg.imp.hv !== 2) { if (S.cfg.imp.hint === 'cat') S.cfg.imp.hint = 'word'; S.cfg.imp.hv = 2; }
+// The 1v1 names used to live with Bid Draft; both 1v1 games share them now.
+if (!S.cfg.vs.p1 && !S.cfg.vs.p2 && (S.cfg.bid.p1 || S.cfg.bid.p2)) { S.cfg.vs.p1 = S.cfg.bid.p1 || ''; S.cfg.vs.p2 = S.cfg.bid.p2 || ''; }
 const T = {}; // timers and handles, never saved
 const saveCfg = () => store.set('cfg', S.cfg);
 const savePlayers = () => store.set('players', S.players);
@@ -479,7 +483,7 @@ V.cats = () => {
 };
 function ceCount(text) {
   const p = L.parseCards(text), n = p.items.length, hn = Object.keys(p.hints).length;
-  const f = ['i', 'h', 'r', 'd'].filter(l => n >= MIN_ITEMS[l]).map(l => LETTER_NAME[l]);
+  const f = ['i', 'h', 'd'].filter(l => n >= MIN_ITEMS[l]).map(l => LETTER_NAME[l]);
   return `${plural(n, 'card')}${hn ? `, ${hn} with imposter hints` : ''}. ${f.length ? 'Works in ' + f.join(', ') + '.' : 'Add at least 2 to play.'}${n < MIN_ITEMS.h ? ` Forehead Frenzy needs ${MIN_ITEMS.h}.` : ''}`;
 }
 const cardsText = c => c.items.map(w => c.hints && c.hints[w] ? w + ' = ' + c.hints[w] : w).join('\n');
@@ -545,31 +549,34 @@ SETUP.vibe = () => {
     + panel('Players', 'optional, so the app picks each clue giver', playerEditor())
     + cta('vibeStart', 'Start', '');
 };
-// Bid Draft is 1v1: the names typed here, else the first two saved players, else Player 1 and Player 2.
-function bidNames() {
-  const c = S.cfg.bid, a = String(c.p1 || S.players[0] || 'Player 1').trim().slice(0, 14) || 'Player 1';
+// Bid Draft and Blind Rank are 1v1 and share one pair of names: the ones typed on either setup screen,
+// else the first two saved players, else Player 1 and Player 2.
+function vsNames() {
+  const c = S.cfg.vs, a = String(c.p1 || S.players[0] || 'Player 1').trim().slice(0, 14) || 'Player 1';
   let b = String(c.p2 || S.players[1] || 'Player 2').trim().slice(0, 14) || 'Player 2';
   if (b.toLowerCase() === a.toLowerCase()) b = b.slice(0, 12) + ' 2';
   return [a, b];
 }
+const vsRow = () => {
+  const nm = vsNames(), box = i => `<input type="text" id="vs-p${i}" data-bind="vp${i}" maxlength="14" value="${esc(nm[i - 1])}" aria-label="Player ${i} name" autocomplete="off" autocapitalize="words" enterkeyhint="done">`;
+  return `<div class="vsrow">${box(1)}<span class="vstag">vs</span>${box(2)}</div>`;
+};
 SETUP.bid = () => {
-  const cfg = S.cfg.bid, cat = pickCat('bid', 'd'), need = 2 * cfg.slots, nm = bidNames();
+  const cfg = S.cfg.bid, cat = pickCat('bid', 'd'), need = 2 * cfg.slots;
   const why = need > cat.items.length ? `${cat.name} has ${cat.items.length} cards but you need ${need}. Pick a smaller team size.` : '';
-  const box = (i, v) => `<input type="text" id="bd-p${i}" data-bind="bp${i}" maxlength="14" value="${esc(v)}" aria-label="Player ${i} name" autocomplete="off" autocapitalize="words" enterkeyhint="done">`;
   return top('Bid Draft', 'bid')
-    + panel('Who’s playing?', '1v1, $10 each', `<div class="vsrow">${box(1, nm[0])}<span class="vstag">vs</span>${box(2, nm[1])}</div>`)
+    + panel('Who’s playing?', '1v1, $10 each', vsRow())
     + panel('Category', '', `<p class="goal-in">${esc(cat.emoji)} <b>${esc(cat.name)}</b>: ${esc(cat.draft)}</p>` + catPicker('bid', 'd', false))
     + panel('Team size', `${need} cards get drafted`, seg('bid.slots', [[3, '3 each'], [4, '4 each'], [5, '5 each'], [6, '6 each']]))
     + cta('bidStart', 'Start the auction', why);
 };
 SETUP.rank = () => {
-  const cfg = S.cfg.rank, cat = pickCat('rank', 'r'), n = S.players.length;
+  const cat = pickCat('rank', 'r');
   return top('Blind Rank', 'rank')
+    + panel('Who’s playing?', '1v1, the AI judges', vsRow())
     + panel('Category', '', `<p class="goal-in">${esc(cat.emoji)} <b>${esc(cat.name)}</b>: ${esc(cat.rank)}</p>` + catPicker('rank', 'r', false))
-    + panel('Options', '', optRow('Cards to rank', seg('rank.size', [[5, '5'], [7, '7'], [10, '10']]))
-      + optRow('Play style', seg('rank.solo', [[true, 'Together, one list'], [false, 'Pass and compare']])))
-    + (cfg.solo ? '' : panel('Rankers', '2 or more', playerEditor()))
-    + cta('rankStart', 'Start ranking', !cfg.solo && n < 2 ? 'Add at least 2 players to compare' : '');
+    + panel('Cards to rank', 'the same cards for both of you', seg('rank.size', [[5, '5 cards'], [7, '7 cards'], [10, '10 cards']]))
+    + cta('rankStart', 'Start ranking', '');
 };
 SETUP.head = () => {
   const cfg = S.cfg.head;
@@ -1000,7 +1007,7 @@ A.bidStart = () => {
   if (2 * cfg.slots > cat.items.length) return;
   stopTimers();
   // 1v1: a coin flip decides who opens the bidding on the first card, then it alternates.
-  const ps = bidNames().map(name => ({ name, money: L.BID_BUDGET, team: [] })), first = Math.random() < 0.5 ? 0 : 1;
+  const ps = vsNames().map(name => ({ name, money: L.BID_BUDGET, team: [] })), first = Math.random() < 0.5 ? 0 : 1;
   S.g = { mode: 'bid', cat: cat.id, budget: L.BID_BUDGET, slots: cfg.slots, ps, queue: draw([cat.id]).map(x => x.w), qi: 0, first, lot: L.lotNew(ps, cfg.slots, first), more: false, undo: [], phase: 'draft', out: false, ai: false, judge: null };
   S.peekOpen = false; T.lot = -1;
   S.mode = 'bid'; go('game');
@@ -1140,64 +1147,54 @@ A.bidJudgeGo = () => { const g = S.g; g.ai = false; g.judge = null; g.phase = 'j
 const bidCrown = () => later(260, () => { SFX.win(); buzz('win'); confetti(); });
 A.bidJudge = v => { const g = S.g; g.judge = +v; g.ai = false; g.phase = 'result'; render(); window.scrollTo(0, 0); SFX.stamp(); buzz('stamp'); bidCrown(); };
 
-/* ---------- Blind Rank ---------- */
+/* ---------- Blind Rank (1v1, the AI judges) ---------- */
 A.rankStart = () => {
   const cfg = S.cfg.rank, cat = pickCat('rank', 'r');
-  if (!cfg.solo && S.players.length < 2) return;
+  if (!cat) return;
   const size = Math.min(cfg.size, cat.items.length), picks = draw([cat.id], size);
   markUsed(picks); stopTimers();
-  S.g = { mode: 'rank', cat: cat.id, items: picks.map(x => x.w), solo: !!cfg.solo, names: cfg.solo ? ['You'] : S.players.slice(), pi: 0, slots: new Array(size).fill(-1), k: 0, last: null, res: [], phase: cfg.solo ? 'rank' : 'pass' };
+  S.g = { mode: 'rank', cat: cat.id, items: picks.map(x => x.w), names: vsNames(), pi: 0, slots: new Array(size).fill(-1), k: 0, last: null, res: [], phase: 'pass' };
   T.card = -1; S.mode = 'rank'; go('game');
   SFX.shuffle(); buzz('deal');
 };
-const finalList = slots => slots.map((it, s) => `<li><div class="slot"><span class="sn">${s + 1}</span><span class="st">${esc(S.g.items[it])}</span></div></li>`).join('');
 GAME.rank = () => {
   const g = S.g, cat = catById(g.cat) || { name: '', emoji: '', rank: '' }, head = gtop('Blind Rank'), N = g.items.length;
-  const goal = `<p class="goal">${esc(cat.emoji)} ${esc(cat.name)} · ${esc(cat.rank)}</p>`;
+  const n0 = esc(g.names[0]), n1 = esc(g.names[1]), goal = `<p class="goal">${esc(cat.emoji)} ${esc(cat.name)} · ${esc(cat.rank)}</p>`;
   if (g.phase === 'pass') {
-    const nm = g.names[g.pi];
-    return head + `<div class="stage"><p class="kick">Ranker ${g.pi + 1} of ${g.names.length}</p><h2 class="huge">Pass to ${esc(nm)}</h2><p class="lead">Same ${N} cards, same order, ranked in secret. No peeking at anyone else's list.</p><button class="btn big go" data-a="rankGo">I'm ${esc(nm)}. Start</button></div>`;
+    const nm = esc(g.names[g.pi]);
+    const lead = g.pi ? `Same ${N} cards, same order. No peeking at ${n0}'s list.` : `You both rank the same ${N} cards in secret. Then the AI decides whose list is better.`;
+    return head + `<div class="stage"><p class="kick">Ranker ${g.pi + 1} of 2 · ${n0} vs ${n1}</p><h2 class="huge">Pass to ${nm}</h2><p class="lead">${lead}</p><button class="btn big go" data-a="rankGo">I'm ${nm}. Start</button></div>`;
   }
   if (g.phase === 'rank') {
     const anim = T.card !== g.k ? ' pop' : ''; T.card = g.k;
-    return head + goal + `<div class="now"><div class="bigcard${anim}"><p class="lbl">${g.solo ? '' : esc(g.names[g.pi]) + ' · '}Card ${g.k + 1} of ${N}</p><p class="word">${esc(g.items[g.k])}</p></div><div class="next" aria-hidden="true">${'<i></i>'.repeat(N - g.k - 1)}</div></div>
+    return head + goal + `<div class="now"><div class="bigcard${anim}"><p class="lbl">${esc(g.names[g.pi])} · Card ${g.k + 1} of ${N}</p><p class="word">${esc(g.items[g.k])}</p></div><div class="next" aria-hidden="true">${'<i></i>'.repeat(N - g.k - 1)}</div></div>
       <ol class="slots">${g.slots.map((it, s) => it < 0
         ? `<li><button class="slot" data-a="rankPlace" data-v="${s}"><span class="sn">${s + 1}</span><span class="st">Put it here</span></button></li>`
         : `<li><div class="slot${s === g.last ? ' just' : ''}"><span class="sn">${s + 1}</span><span class="st">${esc(g.items[it])}</span></div></li>`).join('')}</ol>
       <div class="row c" style="margin-top:14px"><button class="btn ghost sm" data-a="rankUndo" ${g.last == null ? 'disabled' : ''}>Undo last placement</button></div>`;
   }
-  const air = aiRanks(g.cat, g.items);
   if (g.phase === 'done') {
-    // Solo: your list, then how the AI would rank the same cards.
-    let ai = '';
-    if (g.solo && air) {
-      const mine = L.rankOf(g.slots), order = g.items.map((_, i) => i).sort((a, b) => air[a] - air[b]);
-      ai = `<div class="award">You and the AI<b>${L.rankMatch(mine, air)}% match</b></div>
-        <section class="panel"><h3>How the AI ranked them</h3><ol class="slots">${order.map((it, s) => `<li><div class="slot vs"><span class="sn">${s + 1}</span><span class="st">${esc(g.items[it])}</span><span class="you">you: #${mine[it]}</span></div></li>`).join('')}</ol></section>`;
-    }
-    if (g.solo) return head + `<div class="stage" style="justify-content:flex-start"><h2 class="huge">Final ranking</h2>${goal}<ol class="slots">${finalList(g.slots)}</ol>${ai}
-      <div class="acts"><button class="btn big go" data-a="rankStart">Rank a new set</button><div class="row c"><button class="btn ghost sm" data-a="rankCopy">Copy ranking</button><button class="btn ghost sm" data-a="rankUndo">Undo last</button><button class="btn ghost sm" data-a="setup" data-v="rank">Change category</button></div></div></div>`;
-    const more = g.pi + 1 < g.names.length;
-    return head + `<div class="stage"><div class="bigcard pop"><p class="lbl">Locked in</p><p class="word">Nice, ${esc(g.names[g.pi])}</p></div><p class="lead">${more ? 'Your list is hidden. Hand the phone over.' : 'Everyone has ranked. Time to compare.'}</p>
-      <button class="btn big go" data-a="${more ? 'rankNext' : 'rankCompare'}">${more ? 'Pass to ' + esc(g.names[g.pi + 1]) : 'Compare rankings'}</button><button class="btn ghost" data-a="rankUndo">Wait, undo my last placement</button></div>`;
+    const first = g.pi === 0;
+    const lead = first ? `Your list is hidden. Hand the phone to ${n1}.` : 'Both lists are in. The AI ranked these cards too: whoever matches it best wins.';
+    return head + `<div class="stage"><div class="bigcard pop"><p class="lbl">Locked in</p><p class="word">Nice, ${esc(g.names[g.pi])}</p></div><p class="lead">${lead}</p>
+      <button class="btn big go" data-a="${first ? 'rankNext' : 'rankJudge'}">${first ? 'Pass to ' + n1 : 'See who wins'}</button><button class="btn ghost" data-a="rankUndo">Wait, undo my last placement</button></div>`;
   }
-  const st = L.rankStats(g.res), P = g.names.length;
-  const COLS = ['#ff5a47', '#ff74b8', '#ffc93a', '#45d4ff', '#bdf23f', '#c9a7ff', '#ffa45c', '#7ef0c9'];
-  const col = i => COLS[i % COLS.length];
-  const awards = [];
-  if (P >= 3) { awards.push(['Most in sync with the group', g.names[st.sync]]); awards.push(['Hottest takes', g.names[st.hot]]); }
-  if (st.pair) awards.push(P === 2 ? ['Your taste match', st.pair.match + '%'] : ['Taste twins', `${g.names[st.pair.a]} & ${g.names[st.pair.b]} · ${st.pair.match}% match`]);
-  if (st.unanimous.length) awards.push(['Everyone agreed on', st.unanimous.map(i => `${g.items[i]} at #${g.res[0][i]}`).join(', ')]);
-  // The AI ranks the same cards too: who thinks most like it?
-  if (air) {
-    const m = g.res.map(r => L.rankMatch(r, air)), best = m.indexOf(Math.max.apply(null, m));
-    awards.push(['Closest to the AI', `${g.names[best]} · ${m[best]}% match`]);
+  if (g.phase === 'rdrum') {
+    return head + `<div class="stage c"><p class="kick">AI judge</p><h2 class="huge">The AI is comparing your lists</h2><p class="lead">${n0} vs ${n1}</p><div class="drum" aria-hidden="true"><i></i><i></i><i></i></div></div>`;
   }
-  return head + `<div class="stage" style="justify-content:flex-start"><h2 class="huge">The verdict</h2>${goal}
-    <div class="awards">${awards.map(a => `<div class="award">${esc(a[0])}<b>${esc(a[1])}</b></div>`).join('')}</div>
-    <section class="panel"><h3>Group ranking</h3><div class="legend">${g.names.map((nm, i) => `<span class="lg"><span class="dot" style="background:${col(i)}"></span>${esc(nm)}</span>`).join('')}${air ? '<span class="lg"><span class="dot ai"></span>The AI</span>' : ''}</div>
-    <ol class="cmp">${st.order.map((i, pos) => `<li><span class="sn">${pos + 1}</span><div><span class="ci">${esc(g.items[i])}</span><div class="cps">${g.res.map((r, p) => `<span class="dot" style="background:${col(p)}" title="${esc(g.names[p])}">${r[i]}</span>`).join('')}${air ? `<span class="dot ai" title="The AI">${air[i]}</span>` : ''}</div></div></li>`).join('')}</ol></section>
-    <div class="acts"><button class="btn big go" data-a="rankStart">Rank a new set</button><button class="btn ghost" data-a="setup" data-v="rank">Change category</button></div></div>`;
+  // The verdict: whose list sits closest to the AI's ranking of the same cards.
+  const air = aiRanks(g.cat, g.items), acts = '<div class="acts"><button class="btn big go" data-a="rankStart">Rank a new set</button><button class="btn ghost" data-a="setup" data-v="rank">Change category</button></div></div>';
+  if (!air || g.res.length < 2) {
+    return head + `<div class="stage" style="justify-content:flex-start"><div class="bigcard pop"><p class="lbl">No AI ranking for these cards</p><p class="word">${n0} vs ${n1}</p></div>${goal}` + acts;
+  }
+  const d = L.rankDuel(g.res[0], g.res[1], air), W = d.winner;
+  // Each row: card in the AI's order (with the AI's spot), and the spot each of you gave it.
+  // Gold = closer to the AI on that card; a tick = the exact same spot as the AI.
+  const row = r => `<li><span class="dr${r.closer === 0 ? ' w' : ''}${r.a === r.ai ? ' x' : ''}">${r.a}</span><span class="dc"><i>${r.ai}</i><b>${esc(g.items[r.i])}</b></span><span class="dr${r.closer === 1 ? ' w' : ''}${r.b === r.ai ? ' x' : ''}">${r.b}</span></li>`;
+  return head + `<div class="stage" style="justify-content:flex-start"><div class="bigcard pop"><p class="lbl">${W < 0 ? 'The AI calls it a tie' : 'The AI picks'}</p><p class="word">${W < 0 ? n0 + ' vs ' + n1 : esc(g.names[W])}</p><p class="cat">${n0} ${d.match[0]}% · ${n1} ${d.match[1]}% match with the AI</p></div>${goal}
+    <div class="duelhead"><b>${n0}</b><span>The AI's ranking</span><b>${n1}</b></div>
+    <ol class="duel" aria-label="Every card in the AI's order, with where each of you put it">${d.rows.map(row).join('')}</ol>
+    <p class="mufoot">Closer to the AI: <b>${n0} on ${plural(d.closer[0], 'card')}</b> · <b>${n1} on ${plural(d.closer[1], 'card')}</b><br>Exactly where the AI put it: ${n0} ${d.exact[0]}, ${n1} ${d.exact[1]}. A 100% match means the same order as the AI.</p>` + acts;
 };
 A.rankGo = () => { S.g.phase = 'rank'; T.card = -1; render(); window.scrollTo(0, 0); SFX.whoosh(); };
 A.rankPlace = v => {
@@ -1205,24 +1202,30 @@ A.rankPlace = v => {
   if (g.phase !== 'rank' || g.slots[s] !== -1) return;
   g.slots[s] = g.k; g.last = s; g.k++; SFX.place(s); buzz('place');
   if (g.k >= g.items.length) {
-    g.res.push(L.rankOf(g.slots)); g.phase = 'done';
+    g.res[g.pi] = L.rankOf(g.slots); g.phase = 'done';
     render(); window.scrollTo(0, 0);
-    if (g.solo) later(220, () => { SFX.win(); buzz('win'); confetti(50); });
-    else later(220, () => SFX.good());
+    later(220, () => SFX.good());
     return;
   }
   render(); later(170, () => { if (g.phase === 'rank') SFX.deal(); });
 };
 A.rankUndo = () => {
   const g = S.g; if (g.last == null) return;
-  if (g.phase === 'done') { g.res.pop(); g.phase = 'rank'; }
+  if (g.phase === 'done') { g.res.length = g.pi; g.phase = 'rank'; }
   g.slots[g.last] = -1; g.k--; g.last = null; T.card = -1; render(); SFX.unpop();
 };
-A.rankNext = () => { const g = S.g; g.pi++; g.slots = g.slots.map(() => -1); g.k = 0; g.last = null; g.phase = 'pass'; render(); window.scrollTo(0, 0); SFX.whoosh(); };
-A.rankCompare = () => { S.g.phase = 'compare'; render(); window.scrollTo(0, 0); SFX.reveal(); buzz('reveal'); confetti(60); };
-A.rankCopy = () => {
-  const g = S.g, cat = catById(g.cat);
-  copyText(`Blind Rank: ${cat ? cat.name + ' (' + cat.rank + ')' : ''}\n` + g.slots.map((it, s) => `${s + 1}. ${g.items[it]}`).join('\n'), 'Ranking copied');
+A.rankNext = () => { const g = S.g; g.pi = 1; g.slots = g.slots.map(() => -1); g.k = 0; g.last = null; g.phase = 'pass'; render(); window.scrollTo(0, 0); SFX.whoosh(); };
+// AI judge: a drumroll, then the verdict.
+A.rankJudge = () => {
+  const g = S.g;
+  g.phase = 'rdrum'; render(); window.scrollTo(0, 0);
+  SFX.drum(1.4); buzz(drumBuzz(1.4));
+  clearTimeout(T.drum);
+  T.drum = setTimeout(() => {
+    if (S.g !== g || g.phase !== 'rdrum') return;
+    g.phase = 'result'; render(); window.scrollTo(0, 0);
+    SFX.crash(); SFX.win(); buzz('win'); confetti();
+  }, 1400);
 };
 
 /* ---------- Forehead Frenzy ---------- */
@@ -1480,8 +1483,8 @@ Object.assign(BIND, {
   ceName: v => { if (S.edit) S.edit.name = v; },
   ceEmoji: v => { if (S.edit) S.edit.emoji = v; },
   ceText: v => { if (S.edit) { S.edit.text = v; const c = document.getElementById('ce-count'); if (c) c.textContent = ceCount(v); } },
-  bp1: v => { S.cfg.bid.p1 = v.slice(0, 14); saveCfg(); },
-  bp2: v => { S.cfg.bid.p2 = v.slice(0, 14); saveCfg(); },
+  vp1: v => { S.cfg.vs.p1 = v.slice(0, 14); saveCfg(); },
+  vp2: v => { S.cfg.vs.p2 = v.slice(0, 14); saveCfg(); },
   t1: v => { S.cfg.vibe.t1 = v.slice(0, 14); saveCfg(); },
   t2: v => { S.cfg.vibe.t2 = v.slice(0, 14); saveCfg(); }
 });
@@ -1573,6 +1576,7 @@ function snapshot() {
   if (g && g.mode === 'head' && ['count', 'play', 'end'].indexOf(g.phase) >= 0) g.phase = 'ready';
   if (g && g.mode === 'imp') { g.run = false; if (g.phase === 'drum') g.phase = 'reveal'; }
   if (g && g.mode === 'bid' && g.phase === 'aidrum') g.phase = 'teams';
+  if (g && g.mode === 'rank' && g.phase === 'rdrum') g.phase = 'result';
   return { v: 1, screen: S.screen, mode: S.mode, g, edit: S.edit, players: S.players, custom: S.custom, cfg: S.cfg, sound: S.sound };
 }
 function start(data) {
@@ -1587,6 +1591,9 @@ function start(data) {
     // Bid Draft from before the 1v1 turn-by-turn auction: start that game over.
     if (S.g && S.g.mode === 'bid' && (!S.g.undo || !Array.isArray(S.g.ps) || S.g.ps.length !== 2 || (S.g.phase === 'draft' && !S.g.lot) || S.g.phase === 'vpass' || S.g.phase === 'vote')) { S.g = null; S.screen = 'setup'; }
     if (S.g && S.g.mode === 'bid' && S.g.phase === 'aidrum') S.g.phase = 'teams';
+    // Blind Rank from before it was 1v1 (one shared list, or a group compare): start that game over.
+    if (S.g && S.g.mode === 'rank' && (S.g.solo != null || !Array.isArray(S.g.names) || S.g.names.length !== 2 || S.g.phase === 'compare')) { S.g = null; S.screen = 'setup'; }
+    if (S.g && S.g.mode === 'rank' && S.g.phase === 'rdrum') S.g.phase = 'result';
     if (S.g && S.g.mode === 'vibe') { if (!Array.isArray(S.g.hist)) S.g.hist = []; if (!Array.isArray(S.g.players)) { S.g.players = []; S.g.rosters = [[], []]; } }
     if (S.screen === 'game' && (!S.g || !GAME[S.g.mode])) S.screen = 'home';
     if ((S.screen === 'setup' || S.screen === 'game') && !MODES[S.mode]) S.screen = 'home';

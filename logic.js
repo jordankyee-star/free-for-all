@@ -113,6 +113,21 @@
     return r;
   };
   L.maxRankDist = function (n) { var d = 0; for (var i = 1; i <= n; i++) d += Math.abs(2 * i - n - 1); return d; };
+  // Blind Rank 1v1: whose list is closer to the AI's? a, b and ai give each card's rank (1..N).
+  // The higher match with the AI wins; if that's level, more cards in exactly the AI's spot; else a dead heat (-1).
+  // rows come back in the AI's order, each saying who put that card closer to where the AI did.
+  L.rankDuel = function (a, b, ai) {
+    var match = [L.rankMatch(a, ai), L.rankMatch(b, ai)], exact = [0, 0], closer = [0, 0];
+    var rows = ai.map(function (r, i) {
+      var da = Math.abs(a[i] - r), db = Math.abs(b[i] - r), c = da < db ? 0 : db < da ? 1 : -1;
+      if (!da) exact[0]++;
+      if (!db) exact[1]++;
+      if (c >= 0) closer[c]++;
+      return { i: i, ai: r, a: a[i], b: b[i], closer: c };
+    }).sort(function (x, y) { return x.ai - y.ai; });
+    var winner = match[0] !== match[1] ? (match[0] > match[1] ? 0 : 1) : exact[0] !== exact[1] ? (exact[0] > exact[1] ? 0 : 1) : -1;
+    return { rows: rows, match: match, exact: exact, closer: closer, winner: winner };
+  };
   // How alike two rankings are: 100 = identical, 0 = exactly reversed.
   L.rankMatch = function (a, b) {
     var d = a.reduce(function (s, v, k) { return s + Math.abs(v - b[k]); }, 0);

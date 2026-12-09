@@ -155,6 +155,17 @@ t('tally', () => {
   assert.deepStrictEqual(L.tally([0, 1], 2).winners, [0, 1]);
 });
 t('rankOf', () => { assert.deepStrictEqual(L.rankOf([2, 0, 1]), [2, 3, 1]); });
+t('rankDuel: closer to the AI wins', () => {
+  let d = L.rankDuel([1, 2, 3, 4, 5], [5, 4, 3, 2, 1], [1, 2, 3, 4, 5]);
+  assert.deepStrictEqual(d.match, [100, 0]); assert.strictEqual(d.winner, 0);
+  assert.deepStrictEqual(d.exact, [5, 1]); assert.deepStrictEqual(d.closer, [4, 0]);   // the middle card is a tie
+  d = L.rankDuel([2, 1, 3], [1, 3, 2], [3, 2, 1]);                                       // rows come back in the AI's order
+  assert.deepStrictEqual(d.rows.map(r => r.i), [2, 1, 0]);
+  d = L.rankDuel([2, 3, 1, 4, 5, 6], [2, 1, 4, 3, 5, 6], [1, 2, 3, 4, 5, 6]);            // same match: more cards on the AI's exact spot wins
+  assert.strictEqual(d.match[0], d.match[1]); assert.deepStrictEqual(d.exact, [3, 2]); assert.strictEqual(d.winner, 0);
+  d = L.rankDuel([2, 1, 3, 4], [1, 2, 4, 3], [1, 2, 3, 4]);                              // level on both: dead heat
+  assert.strictEqual(d.match[0], d.match[1]); assert.deepStrictEqual(d.exact, [2, 2]); assert.strictEqual(d.winner, -1);
+});
 t('rankMatch', () => {
   assert.strictEqual(L.rankMatch([1, 2, 3, 4, 5], [1, 2, 3, 4, 5]), 100);
   assert.strictEqual(L.rankMatch([1, 2, 3, 4, 5], [5, 4, 3, 2, 1]), 0);
