@@ -19,7 +19,7 @@ const store = {
 const MODES = {
   imp: { name: 'Imposter', color: 'var(--red)', letter: 'i', art: 'spr-imp', meta: '3+ players', blurb: 'Everyone gets the secret word except the imposter. Give clues, bluff, vote them out.' },
   vibe: { name: 'Vibe Check', color: 'var(--pink)', letter: '', art: 'spr-vibe', meta: '2+ players', blurb: 'One clue, one hidden spot on a scale. Get your crew to land on it.' },
-  bid: { name: 'Bid Draft', color: 'var(--gold)', letter: 'd', art: 'spr-bid', meta: '2 to 8 players', blurb: 'Everyone gets $10. Bid, build the best team, then vote or let the AI judge.' },
+  bid: { name: 'Bid Draft', color: 'var(--gold)', letter: 'd', art: 'spr-bid', meta: '1v1 · 2 players', blurb: '$10 each. Bid on cards, build the better team, then go head to head.' },
   rank: { name: 'Blind Rank', color: 'var(--cyan)', letter: 'r', art: 'spr-rank', meta: '1+ players', blurb: 'Rank each card the moment it shows up. No peeking ahead, no take-backs.' },
   head: { name: 'Forehead Frenzy', color: 'var(--lime)', letter: 'h', art: 'spr-head', meta: '2+ players', blurb: 'Phone on your forehead. Friends shout clues. Beat the clock.' }
 };
@@ -40,10 +40,10 @@ const RULES = {
     'Lock it in to reveal. The center of the target scores 4, then 3, 2 and 1 as you get further out.'
   ], tip: 'Add player names and the app picks the clue giver each round. With two teams, players are split between the teams, teams take turns, and most points wins.' },
   bid: { title: 'How to play Bid Draft', steps: [
-    'Everyone starts with $10. Cards from the category come up one at a time.',
-    'Take turns around the table: tap Bid to go $1 higher, More to jump higher, or Pass. Once you pass, you are out for that card.',
-    'When everyone else has passed, the top bid wins the card. You have to keep $1 for every empty spot on your team, so the app shows how high you can go.',
-    'When every team is full, vote in secret for the best team, or let the AI judge.'
+    "It's 1v1. You each start with $10, and cards from the category come up one at a time.",
+    'Take turns: tap Bid to go $1 higher, More to jump higher, or Pass. If you pass after your opponent bids, the card is theirs at that price.',
+    'You have to keep $1 for every empty spot on your team, so the app shows how high you can go.',
+    'When both teams are full, compare them head to head. The AI can judge it pick by pick, best pick against best pick, or a friend can pick the winner.'
   ], tip: 'Tapped the wrong thing? Undo goes back one tap at a time. Nobody wants a card? Skip it.' },
   rank: { title: 'How to play Blind Rank', steps: [
     'Cards show up one at a time. Put each one in a ranking spot the moment you see it.',
@@ -112,7 +112,7 @@ function aiRanks(catId, items) {
 const DEF = {
   imp: { cats: [], imps: 1, hint: 'word', timer: 0 },
   vibe: { teams: false, rounds: 8, trounds: 5, t1: 'Team 1', t2: 'Team 2' },
-  bid: { cat: 'heroes', budget: 100, slots: 5 },
+  bid: { cat: 'heroes', slots: 5, p1: '', p2: '' },
   rank: { cat: 'fastfood', size: 7, solo: true },
   head: { cats: [], time: 60, rot: 1 }
 };
@@ -543,13 +543,21 @@ SETUP.vibe = () => {
     + panel('Players', 'optional, so the app picks each clue giver', playerEditor())
     + cta('vibeStart', 'Start', '');
 };
+// Bid Draft is 1v1: the names typed here, else the first two saved players, else Player 1 and Player 2.
+function bidNames() {
+  const c = S.cfg.bid, a = String(c.p1 || S.players[0] || 'Player 1').trim().slice(0, 14) || 'Player 1';
+  let b = String(c.p2 || S.players[1] || 'Player 2').trim().slice(0, 14) || 'Player 2';
+  if (b.toLowerCase() === a.toLowerCase()) b = b.slice(0, 12) + ' 2';
+  return [a, b];
+}
 SETUP.bid = () => {
-  const cfg = S.cfg.bid, n = S.players.length, cat = pickCat('bid', 'd'), need = n * cfg.slots;
-  const why = n < 2 ? 'Add at least 2 players' : n > 8 ? 'Bid Draft is for up to 8 players' : need > cat.items.length ? `${cat.name} has ${cat.items.length} cards but you need ${need}. Pick a smaller team size.` : '';
+  const cfg = S.cfg.bid, cat = pickCat('bid', 'd'), need = 2 * cfg.slots, nm = bidNames();
+  const why = need > cat.items.length ? `${cat.name} has ${cat.items.length} cards but you need ${need}. Pick a smaller team size.` : '';
+  const box = (i, v) => `<input type="text" id="bd-p${i}" data-bind="bp${i}" maxlength="14" value="${esc(v)}" aria-label="Player ${i} name" autocomplete="off" autocapitalize="words" enterkeyhint="done">`;
   return top('Bid Draft', 'bid')
-    + panel('Players', '2 to 8', playerEditor())
+    + panel('Who’s playing?', '1v1, $10 each', `<div class="vsrow">${box(1, nm[0])}<span class="vstag">vs</span>${box(2, nm[1])}</div>`)
     + panel('Category', '', `<p class="goal-in">${esc(cat.emoji)} <b>${esc(cat.name)}</b>: ${esc(cat.draft)}</p>` + catPicker('bid', 'd', false))
-    + panel('Rules', 'everyone starts with $10', optRow('Team size', seg('bid.slots', [[3, '3'], [4, '4'], [5, '5'], [6, '6']]), n >= 2 ? `${need} cards get drafted.` : ''))
+    + panel('Team size', `${need} cards get drafted`, seg('bid.slots', [[3, '3 each'], [4, '4 each'], [5, '5 each'], [6, '6 each']]))
     + cta('bidStart', 'Start the auction', why);
 };
 SETUP.rank = () => {
@@ -854,7 +862,7 @@ GAME.vibe = () => {
     return head + `<div class="stage"><div class="secret">${EYE_OFF}<div><b>Only ${giver ? gv : 'the clue giver'} looks</b><span>Everyone else, look away until the phone comes back.</span></div></div>
       <div class="spec">${dial({ id: 'clue', target: g.target, cover: true, cls: 'peek', attrs: 'id="vb-peek" role="button" tabindex="0" aria-label="Hold to see the target"' })}${ends}</div>
       <p class="lead c" id="vb-tip">${g.peeked ? VB_TIP : 'Hold the dial to peek at the target. Let go and it hides again.'}</p>
-      <div class="vb-after" id="vb-after"${g.peeked ? '' : ' hidden'}><p class="note c">Think of one clue that lands right on the 4, somewhere between “${esc(l)}” and “${esc(r)}”. No typing: you say it out loud.</p>
+      <div class="vb-after" id="vb-after"${g.peeked ? '' : ' hidden'}><p class="lead c">Think of one clue that lands right on the 4, somewhere between “${esc(l)}” and “${esc(r)}”. No typing: you say it out loud.</p>
         <button class="btn big go" data-a="vbHide">Got it. Hand the phone back</button></div>
       <div class="row c"><button class="btn ghost sm" data-a="vbNew">Different card</button></div></div>`;
   }
@@ -986,11 +994,12 @@ A.vbNext = () => {
 const slotsLeft = p => S.g.slots - p.team.length;
 const maxOf = p => L.maxBid(p.money, slotsLeft(p));
 A.bidStart = () => {
-  const cfg = S.cfg.bid, n = S.players.length, cat = pickCat('bid', 'd');
-  if (n < 2 || n > 8 || n * cfg.slots > cat.items.length) return;
+  const cfg = S.cfg.bid, cat = pickCat('bid', 'd');
+  if (2 * cfg.slots > cat.items.length) return;
   stopTimers();
-  const ps = S.players.map(name => ({ name, money: L.BID_BUDGET, team: [] }));
-  S.g = { mode: 'bid', cat: cat.id, budget: L.BID_BUDGET, slots: cfg.slots, ps, queue: draw([cat.id]).map(x => x.w), qi: 0, first: 0, lot: L.lotNew(ps, cfg.slots, 0), more: false, undo: [], phase: 'draft', votes: [], voter: 0, out: false, ai: false };
+  // 1v1: a coin flip decides who opens the bidding on the first card, then it alternates.
+  const ps = bidNames().map(name => ({ name, money: L.BID_BUDGET, team: [] })), first = Math.random() < 0.5 ? 0 : 1;
+  S.g = { mode: 'bid', cat: cat.id, budget: L.BID_BUDGET, slots: cfg.slots, ps, queue: draw([cat.id]).map(x => x.w), qi: 0, first, lot: L.lotNew(ps, cfg.slots, first), more: false, undo: [], phase: 'draft', out: false, ai: false, judge: null };
   S.peekOpen = false; T.lot = -1;
   S.mode = 'bid'; go('game');
   SFX.shuffle(); buzz('deal');
@@ -1003,7 +1012,7 @@ function bidSave() {
 }
 A.bidUndo = () => {
   const g = S.g, snap = g.undo.pop(); if (!snap) return;
-  Object.assign(g, JSON.parse(snap), { phase: 'draft', more: false, votes: [], voter: 0, ai: false });
+  Object.assign(g, JSON.parse(snap), { phase: 'draft', more: false, ai: false, judge: null });
   T.lot = -1; render(); toast('Undone'); SFX.unpop();
 };
 // After a card is won or skipped: the next card comes up (the first bidder moves one seat on), or the teams are set.
@@ -1050,15 +1059,13 @@ A.bidPass = () => {
   bidSettle();
 };
 A.bidSkip = () => { const g = S.g; if (!g.lot) return; bidSave(); toast(`Skipped ${g.queue[g.qi]}`); SFX.pass(); buzz('pass'); bidNextLot(320); };
-// The AI's score for each pick and each team (only for built-in categories).
+// The AI's 0-100 score for a pick (only in built-in categories).
 const aiPick = it => aiScore('d', S.g.cat, it);
-const aiTeam = p => p.team.reduce((s, t) => s + (aiPick(t.item) || 0), 0);
 function teamCard(p, o) {
   o = o || {};
-  const items = p.team.length ? p.team.map(t => `<li><span>${esc(t.item)}</span><em>$${t.price}${o.ai ? ` <i class="ais">${aiPick(t.item)}</i>` : ''}</em></li>`).join('') : '<li class="empty">No picks yet</li>';
+  const items = p.team.length ? p.team.map(t => `<li><span>${esc(t.item)}</span><em>$${t.price}</em></li>`).join('') : '<li class="empty">No picks yet</li>';
   const act = o.act ? ` role="button" tabindex="0" data-a="${o.act}" data-v="${o.i}" style="cursor:pointer"` : '';
-  const foot = o.ai ? `<p class="votes">AI score ${aiTeam(p)}</p>` : o.votes != null ? `<p class="votes">${plural(o.votes, 'vote')}</p>` : '';
-  return `<div class="team ${o.win ? 'win' : ''}"${act}><div class="th"><b>${esc(p.name)}</b><span>$${p.money} left</span></div><ol>${items}</ol>${foot}</div>`;
+  return `<div class="team ${o.win ? 'win' : ''}"${act}><div class="th"><b>${esc(p.name)}</b><span>$${p.money} left</span></div><ol>${items}</ol></div>`;
 }
 GAME.bid = () => {
   const g = S.g, cat = catById(g.cat) || { name: '', draft: '', emoji: '' }, head = gtop('Bid Draft');
@@ -1079,48 +1086,45 @@ GAME.bid = () => {
       <div class="bigcard lot${anim}"><p class="lbl">Up for auction · ${filled} of ${total} spots filled</p><p class="word">${esc(item)}</p><p class="bidline">${status}</p></div>
       <ul class="bidders seats" aria-label="Bidders">${seats}</ul>
       <div class="row c" style="margin-top:12px"><button class="btn ghost sm" data-a="bidSkip">Skip this card</button><button class="btn ghost sm" data-a="bidUndo" ${g.undo.length ? '' : 'disabled'}>Undo</button></div>
-      <details class="peek" id="peek" ${S.peekOpen ? 'open' : ''}><summary>Teams so far</summary><div class="teams">${g.ps.map(p => teamCard(p)).join('')}</div></details>
+      <details class="peek" id="peek" ${S.peekOpen ? 'open' : ''}><summary>Teams so far</summary><div class="h2h">${g.ps.map(p => teamCard(p)).join('')}</div></details>
       <div class="cta"><p class="turnline"><b>${cur ? esc(cur.name) : ''}</b>, bid or pass <small>You can go up to $${mx}</small></p>${amounts}
         <div class="bidrow"><button class="btn big go" data-a="bidRaise" data-v="${next}">Bid $${next}</button><button class="btn" data-a="bidMore" aria-expanded="${!!g.more}" ${mx > next ? '' : 'disabled'}>More</button><button class="btn" data-a="bidPass">Pass</button></div></div>`;
   }
+  const [p0, p1] = g.ps, vs = `${esc(p0.name)} vs ${esc(p1.name)}`;
+  // The two teams side by side.
+  const sides = (o, win) => `<div class="h2h">${g.ps.map((p, i) => teamCard(p, Object.assign({ win: win === i }, o && o.act ? { act: o.act, i } : {}))).join('')}</div>`;
   if (g.phase === 'teams') {
-    return head + `<div class="stage" style="justify-content:flex-start"><h2 class="huge">The teams are set</h2><p class="goal">${esc(cat.draft)}</p>${g.out ? '<p class="lead">The deck ran out before every team filled up.</p>' : ''}
-      <div class="teams">${g.ps.map(p => teamCard(p)).join('')}</div>
-      <div class="acts"><button class="btn big go" data-a="bidVote">${g.ps.length === 2 ? 'Get a judge to pick the winner' : 'Vote for the best team'}</button>${canAI ? '<button class="btn big" data-a="bidAI">Let the AI judge</button>' : ''}<div class="row c"><button class="btn ghost sm" data-a="bidUndo">Undo last pick</button><button class="btn ghost sm" data-a="bidStart">New draft</button></div></div></div>`;
+    return head + `<div class="stage" style="justify-content:flex-start"><p class="kick">Head to head</p><h2 class="huge">${vs}</h2><p class="goal">${esc(cat.draft)}</p>${g.out ? '<p class="lead">The deck ran out before both teams filled up.</p>' : ''}
+      ${sides()}
+      <div class="acts">${canAI ? '<button class="btn big go" data-a="bidAI">Let the AI judge</button>' : ''}<button class="btn big${canAI ? '' : ' go'}" data-a="bidJudgeGo">A friend picks the winner</button><div class="row c"><button class="btn ghost sm" data-a="bidUndo">Undo last pick</button><button class="btn ghost sm" data-a="bidStart">New draft</button></div></div></div>`;
   }
   if (g.phase === 'aidrum') {
-    return head + `<div class="stage c"><p class="kick">AI judge</p><h2 class="huge">The AI is sizing up every team</h2><p class="lead">${esc(cat.draft)}</p><div class="drum" aria-hidden="true"><i></i><i></i><i></i></div></div>`;
-  }
-  if (g.phase === 'vpass') {
-    const nm = g.ps[g.voter].name;
-    return head + `<div class="stage"><p class="kick">Secret vote ${g.voter + 1} of ${g.ps.length}</p><h2 class="huge">Pass to ${esc(nm)}</h2><p class="lead">Vote for the best team. Not your own.</p><button class="btn big go" data-a="bidVoteGo">I'm ${esc(nm)}. Let me vote</button></div>`;
-  }
-  if (g.phase === 'vote') {
-    const me = g.voter;
-    return head + `<div class="stage" style="justify-content:flex-start"><h2 class="huge">${esc(g.ps[me].name)}, tap the best team</h2><p class="goal">${esc(cat.draft)}</p><div class="teams">${g.ps.map((p, i) => i === me ? '' : teamCard(p, { act: 'bidCast', i })).join('')}</div></div>`;
+    return head + `<div class="stage c"><p class="kick">AI judge</p><h2 class="huge">The AI is comparing your teams pick by pick</h2><p class="lead">${vs}</p><div class="drum" aria-hidden="true"><i></i><i></i><i></i></div></div>`;
   }
   if (g.phase === 'judge') {
-    return head + `<div class="stage" style="justify-content:flex-start"><h2 class="huge">Judge, tap the winning team</h2><p class="goal">${esc(cat.draft)}</p><div class="teams">${g.ps.map((p, i) => teamCard(p, { act: 'bidJudge', i })).join('')}</div></div>`;
+    return head + `<div class="stage" style="justify-content:flex-start"><p class="kick">Pass the phone to someone who didn't draft</p><h2 class="huge">Tap the better team</h2><p class="goal">${esc(cat.draft)}</p>${sides({ act: 'bidJudge' })}</div>`;
   }
   if (g.ai) {
-    // The AI adds up how good each pick is for this draft's goal (each pick scores 0 to 100).
-    const sc = g.ps.map(aiTeam), top = Math.max.apply(null, sc), order = g.ps.map((p, i) => i).sort((a, b) => sc[b] - sc[a]);
-    const winners = order.filter(i => sc[i] === top).map(i => g.ps[i].name);
-    return head + `<div class="stage" style="justify-content:flex-start"><div class="bigcard pop"><p class="lbl">${winners.length > 1 ? 'The AI calls it a tie' : 'The AI picks'}</p><p class="word">${esc(winners.join(' & '))}</p><p class="cat">Judged on: ${esc(cat.draft)}</p></div>
-      <p class="note c">Every pick is scored from 0 to 100 for this goal. Highest total wins.</p>
-      <div class="teams">${order.map(i => teamCard(g.ps[i], { win: sc[i] === top, ai: true })).join('')}</div>
-      <div class="acts"><button class="btn big go" data-a="bidStart">Draft again</button><button class="btn" data-a="bidVote">${g.ps.length === 2 ? 'Let a judge decide instead' : 'Vote yourselves instead'}</button><button class="btn ghost" data-a="setup" data-v="bid">Change category</button></div></div>`;
+    // Best pick vs best pick, second vs second... most matchups won takes it (a tie goes to the higher total).
+    const h = L.headToHead(p0.team.map(t => aiPick(t.item) || 0), p1.team.map(t => aiPick(t.item) || 0)), W = h.winner;
+    const cell = (p, k, side) => k == null ? `<span class="${side} none">No pick</span>` : `<span class="${side}"><b>${esc(p.team[k].item)}</b><i class="ais">${aiPick(p.team[k].item) || 0}</i></span>`;
+    const score = W < 0 ? 'Dead even' : `Wins ${h.wins[W]} to ${h.wins[1 - W]}${h.wins[0] === h.wins[1] ? ' on total score' : ''}`;
+    return head + `<div class="stage" style="justify-content:flex-start"><div class="bigcard pop"><p class="lbl">${W < 0 ? 'The AI calls it a tie' : 'The AI picks'}</p><p class="word">${W < 0 ? vs : esc(g.ps[W].name)}</p><p class="cat">${score}</p></div>
+      <div class="muhead"><span>${esc(p0.name)}</span><span>${esc(p1.name)}</span></div>
+      <ol class="mus" aria-label="Matchups, best pick against best pick">${h.rows.map(r => `<li class="mu w${r.win}">${cell(p0, r.a, 'ma')}<span class="vstag">vs</span>${cell(p1, r.b, 'mb')}</li>`).join('')}</ol>
+      <p class="mufoot">Total AI score: <b>${esc(p0.name)} ${h.totals[0]}</b> · <b>${esc(p1.name)} ${h.totals[1]}</b><br>Each pick scores 0 to 100 for this goal: ${esc(cat.draft)} Best pick faces best pick.</p>
+      <div class="acts"><button class="btn big go" data-a="bidStart">Draft again</button><button class="btn" data-a="bidJudgeGo">A friend picks instead</button><button class="btn ghost" data-a="setup" data-v="bid">Change category</button></div></div>`;
   }
-  const tl = L.tally(g.votes, g.ps.length), order = g.ps.map((p, i) => i).sort((a, b) => tl.t[b] - tl.t[a]);
-  const winners = tl.winners.map(i => g.ps[i].name);
-  return head + `<div class="stage" style="justify-content:flex-start"><div class="bigcard pop"><p class="lbl">${winners.length > 1 ? 'Tied for best team' : 'Best team'}</p><p class="word">${esc(winners.join(' & '))}</p></div>
-    <div class="teams">${order.map(i => teamCard(g.ps[i], { win: tl.winners.indexOf(i) >= 0, votes: g.ps.length === 2 ? null : tl.t[i] })).join('')}</div>
+  const J = g.judge;
+  if (J == null) { g.phase = 'teams'; return GAME.bid(); }
+  return head + `<div class="stage" style="justify-content:flex-start"><div class="bigcard pop"><p class="lbl">A friend picks</p><p class="word">${esc(g.ps[J].name)}</p><p class="cat">${vs}</p></div>
+    ${sides(null, J)}
     <div class="acts"><button class="btn big go" data-a="bidStart">Draft again</button>${canAI ? '<button class="btn" data-a="bidAI">See what the AI thinks</button>' : ''}<button class="btn ghost" data-a="setup" data-v="bid">Change category</button></div></div>`;
 };
-// AI judge: a drumroll, then the team with the highest total AI score wins.
+// AI judge: a drumroll, then best pick vs best pick down the line.
 A.bidAI = () => {
   const g = S.g;
-  g.phase = 'aidrum'; render(); window.scrollTo(0, 0);
+  g.phase = 'aidrum'; g.judge = null; render(); window.scrollTo(0, 0);
   SFX.drum(1.4); buzz(drumBuzz(1.4));
   clearTimeout(T.drum);
   T.drum = setTimeout(() => {
@@ -1129,16 +1133,10 @@ A.bidAI = () => {
     SFX.crash(); SFX.win(); buzz('win'); confetti();
   }, 1400);
 };
-A.bidVote = () => { const g = S.g; g.votes = []; g.voter = 0; g.ai = false; g.phase = g.ps.length === 2 ? 'judge' : 'vpass'; render(); window.scrollTo(0, 0); SFX.open(); };
-A.bidVoteGo = () => { S.g.phase = 'vote'; render(); window.scrollTo(0, 0); SFX.hush(); };
+// Or someone who didn't draft taps the team they like better.
+A.bidJudgeGo = () => { const g = S.g; g.ai = false; g.judge = null; g.phase = 'judge'; render(); window.scrollTo(0, 0); SFX.hush(); };
 const bidCrown = () => later(260, () => { SFX.win(); buzz('win'); confetti(); });
-A.bidCast = v => {
-  const g = S.g; g.votes.push(+v); g.voter++; SFX.stamp(); buzz('stamp');
-  if (g.voter >= g.ps.length) { g.phase = 'result'; render(); bidCrown(); }
-  else { g.phase = 'vpass'; render(); }
-  window.scrollTo(0, 0);
-};
-A.bidJudge = v => { const g = S.g; g.votes = [+v]; g.phase = 'result'; render(); window.scrollTo(0, 0); SFX.stamp(); buzz('stamp'); bidCrown(); };
+A.bidJudge = v => { const g = S.g; g.judge = +v; g.ai = false; g.phase = 'result'; render(); window.scrollTo(0, 0); SFX.stamp(); buzz('stamp'); bidCrown(); };
 
 /* ---------- Blind Rank ---------- */
 A.rankStart = () => {
@@ -1480,6 +1478,8 @@ Object.assign(BIND, {
   ceName: v => { if (S.edit) S.edit.name = v; },
   ceEmoji: v => { if (S.edit) S.edit.emoji = v; },
   ceText: v => { if (S.edit) { S.edit.text = v; const c = document.getElementById('ce-count'); if (c) c.textContent = ceCount(v); } },
+  bp1: v => { S.cfg.bid.p1 = v.slice(0, 14); saveCfg(); },
+  bp2: v => { S.cfg.bid.p2 = v.slice(0, 14); saveCfg(); },
   t1: v => { S.cfg.vibe.t1 = v.slice(0, 14); saveCfg(); },
   t2: v => { S.cfg.vibe.t2 = v.slice(0, 14); saveCfg(); }
 });
@@ -1574,8 +1574,8 @@ function start(data) {
     if (V[d.screen]) { S.screen = d.screen; S.mode = d.mode; S.g = d.g || null; S.edit = d.edit || null; }
     if (S.g && S.g.mode === 'imp' && (S.g.phase === 'pass' || S.g.phase === 'card')) { S.g.phase = S.g.peek ? 'peekcard' : 'deal'; S.g.seen = false; }
     if (S.g && S.g.mode === 'imp' && S.g.phase === 'drum') S.g.phase = 'reveal';
-    // Bid Draft from before the turn-by-turn auction: start that game over.
-    if (S.g && S.g.mode === 'bid' && (!S.g.undo || (S.g.phase === 'draft' && !S.g.lot))) { S.g = null; S.screen = 'setup'; }
+    // Bid Draft from before the 1v1 turn-by-turn auction: start that game over.
+    if (S.g && S.g.mode === 'bid' && (!S.g.undo || !Array.isArray(S.g.ps) || S.g.ps.length !== 2 || (S.g.phase === 'draft' && !S.g.lot) || S.g.phase === 'vpass' || S.g.phase === 'vote')) { S.g = null; S.screen = 'setup'; }
     if (S.g && S.g.mode === 'bid' && S.g.phase === 'aidrum') S.g.phase = 'teams';
     if (S.g && S.g.mode === 'vibe') { if (!Array.isArray(S.g.hist)) S.g.hist = []; if (!Array.isArray(S.g.players)) { S.g.players = []; S.g.rosters = [[], []]; } }
     if (S.screen === 'game' && (!S.g || !GAME[S.g.mode])) S.screen = 'home';

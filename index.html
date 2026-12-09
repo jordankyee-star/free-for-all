@@ -346,6 +346,27 @@ button.team{cursor:pointer}
 .chips.more{justify-content:center;gap:6px;margin:0 0 10px}
 .bidrow{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr) minmax(0,1fr);gap:8px}
 .bidrow .btn{padding-left:8px;padding-right:8px}
+/* 1v1: names, teams side by side, and the AI's pick-by-pick matchups */
+.vsrow{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:10px}
+.vstag{font:400 20px/1 var(--disp);text-align:center}
+.h2h{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;align-items:start}
+.h2h .team{padding:10px 10px 12px}
+.h2h .th{flex-direction:column;align-items:flex-start;gap:0}
+.h2h .th b{font-size:20px;overflow-wrap:anywhere}
+.h2h .team li{font-size:14px;gap:6px}
+.h2h .team li span{overflow-wrap:anywhere}
+.muhead{display:grid;grid-template-columns:minmax(0,1fr) 30px minmax(0,1fr);gap:6px;margin:18px 0 8px;font:400 20px/1.1 var(--disp);color:#fff;text-align:center}
+.muhead span:first-child{grid-column:1}.muhead span:last-child{grid-column:3}
+.mus{list-style:none;padding:0;display:grid;gap:8px}
+.mu{display:grid;grid-template-columns:minmax(0,1fr) 30px minmax(0,1fr);align-items:stretch;gap:6px}
+.mu .vstag{align-self:center;font-size:15px;color:var(--soft)}
+.ma,.mb{display:flex;align-items:center;justify-content:space-between;gap:6px;min-height:50px;padding:8px 9px;border:2px solid var(--ink);border-radius:14px;background:#fff;color:var(--ink);font-size:14px;line-height:1.15}
+.ma b,.mb b{font-weight:800;overflow-wrap:anywhere}
+.mu.w0 .ma,.mu.w1 .mb{background:var(--c);box-shadow:0 4px 0 var(--ink)}
+.mu.w0 .mb,.mu.w1 .ma{opacity:.55}
+.ma.none,.mb.none{justify-content:center;color:var(--muted);font-weight:700;border-style:dashed}
+.mufoot{margin-top:14px;font-size:14px;font-weight:700;line-height:1.45;color:var(--soft);text-align:center}
+.mufoot b{color:#fff}
 .ais{display:inline-block;min-width:28px;margin-left:4px;padding:1px 6px;border-radius:8px;background:var(--ink);color:#fff;font:900 12px/1.5 var(--text);text-align:center}
 
 /* blind rank */

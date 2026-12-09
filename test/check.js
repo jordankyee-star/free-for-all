@@ -137,6 +137,16 @@ t('auction: turns, passes and the winner', () => {
   lot = L.lotNew(ps, 3, 0);
   assert.strictEqual(lot.turn, 1); L.lotBid(lot, ps, 3, 1); assert.strictEqual(lot.done, 'sold');
 });
+t('head to head: best vs best, most matchups wins', () => {
+  let h = L.headToHead([26, 73, 96], [92, 76, 21]);
+  assert.deepStrictEqual(h.rows.map(r => [r.a, r.b, r.win]), [[2, 0, 0], [1, 1, 1], [0, 2, 0]]);
+  assert.deepStrictEqual(h.wins, [2, 1]); assert.strictEqual(h.winner, 0);
+  h = L.headToHead([90, 10], [60, 50]);                               // 1-1 in matchups: the higher total wins
+  assert.deepStrictEqual(h.wins, [1, 1]); assert.strictEqual(h.winner, 1);
+  assert.strictEqual(L.headToHead([50, 50], [50, 50]).winner, -1);  // dead heat
+  h = L.headToHead([40], []);                                       // a missing pick loses its matchup
+  assert.strictEqual(h.winner, 0); assert.strictEqual(h.rows[0].b, null);
+});
 t('maxImposters', () => {
   assert.deepStrictEqual([3, 4, 5, 6, 7, 9].map(L.maxImposters), [1, 1, 2, 2, 3, 3]);
 });

@@ -72,6 +72,22 @@
     L.lotSettle(lot, ps, slots, (i + 1) % ps.length);
     return true;
   };
+  // 1v1 head to head: sort each team's AI scores (0-100) best first, then best vs best, second vs second...
+  // Most matchups won takes it; if that's level, the higher total score wins. winner: 0, 1, or -1 for a dead heat.
+  L.headToHead = function (a, b) {
+    var order = function (s) { return s.map(function (v, i) { return { s: v, i: i }; }).sort(function (x, y) { return y.s - x.s || x.i - y.i; }); };
+    var sum = function (s) { return s.reduce(function (t, v) { return t + v; }, 0); };
+    var A = order(a), B = order(b), rows = [], wins = [0, 0];
+    for (var k = 0; k < Math.max(A.length, B.length); k++) {
+      var x = A[k] || null, y = B[k] || null;
+      var w = !y ? 0 : !x ? 1 : x.s > y.s ? 0 : y.s > x.s ? 1 : -1;
+      if (w >= 0) wins[w]++;
+      rows.push({ a: x ? x.i : null, b: y ? y.i : null, win: w });
+    }
+    var totals = [sum(a), sum(b)];
+    var winner = wins[0] !== wins[1] ? (wins[0] > wins[1] ? 0 : 1) : totals[0] !== totals[1] ? (totals[0] > totals[1] ? 0 : 1) : -1;
+    return { rows: rows, wins: wins, totals: totals, winner: winner };
+  };
   L.lotPass = function (lot, ps, slots) {
     var i = lot.turn;
     if (lot.done || i == null) return false;

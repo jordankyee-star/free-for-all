@@ -4,7 +4,7 @@ Five pass-the-phone party games in one free web app. No ads, no accounts, every 
 
 - **Imposter**: everyone gets the secret word except the imposter. Give one-word clues, then vote.
 - **Vibe Check**: one clue giver secretly sees a hidden target on a dial between two opposites and says a clue out loud; everyone else guesses where it is.
-- **Bid Draft**: everyone gets $10. Take turns to bid $1 more, jump higher or pass, build a team, then vote on the best one or let the AI judge.
+- **Bid Draft**: 1v1 with $10 each. Take turns to bid $1 more, jump higher or pass, build your team, then go head to head: the AI judges best pick against best pick, or a friend picks the winner.
 - **Blind Rank**: rank each card the moment it shows up, with no take-backs. Rank together or pass the phone and compare, then see how the AI ranked the same cards.
 - **Forehead Frenzy**: phone on your forehead, friends give clues, tap or tilt before time runs out.
 
