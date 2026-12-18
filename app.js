@@ -1,4 +1,4 @@
-// Free For All: app shell and the five games.
+// Free For All: app shell and the six games.
 {
 'use strict';
 const C = window.FFA_CONTENT, L = window.FFAL;
@@ -15,17 +15,18 @@ const store = {
   set(k, v) { try { localStorage.setItem('ffa.' + k, JSON.stringify(v)); } catch (e) { /* storage blocked */ } }
 };
 
-/* ---------- the five games ---------- */
+/* ---------- the six games ---------- */
 const MODES = {
   imp: { name: 'Imposter', color: 'var(--red)', letter: 'i', art: 'spr-imp', meta: '3+ players', blurb: 'Everyone gets the secret word except the imposter. Give clues, bluff, vote them out.' },
   vibe: { name: 'Vibe Check', color: 'var(--pink)', letter: '', art: 'spr-vibe', meta: '2+ players', blurb: 'One clue, one hidden spot on a scale. Get your crew to land on it.' },
   bid: { name: 'Bid Draft', color: 'var(--gold)', letter: 'd', art: 'spr-bid', meta: '1v1 · 2 players', blurb: '$10 each. Bid on cards, build the better team, then go head to head.' },
   rank: { name: 'Blind Rank', color: 'var(--cyan)', letter: 'r', art: 'spr-rank', meta: '1v1 · 2 players', blurb: 'Rank the same cards blind, no take-backs. The AI decides whose list wins.' },
-  head: { name: 'Forehead Frenzy', color: 'var(--lime)', letter: 'h', art: 'spr-head', meta: '2+ players', blurb: 'Phone on your forehead. Friends shout clues. Beat the clock.' }
+  head: { name: 'Forehead Frenzy', color: 'var(--lime)', letter: 'h', art: 'spr-head', meta: '2+ players', blurb: 'Phone on your forehead. Friends shout clues. Beat the clock.' },
+  who: { name: 'Who Am I?', color: 'var(--violet)', letter: 'w', art: 'spr-who', meta: '2+ players · camera', blurb: 'A friend points the camera at you and a character pops up over your head. Everyone sees it but you.', isNew: true }
 };
-const ORDER = ['imp', 'vibe', 'bid', 'rank', 'head'];
-const MIN_ITEMS = { i: 2, h: 15, r: 5, d: 8 };
-const LETTER_NAME = { i: 'Imposter', h: 'Forehead Frenzy', r: 'Blind Rank', d: 'Bid Draft' };
+const ORDER = ['imp', 'vibe', 'bid', 'rank', 'head', 'who'];
+const MIN_ITEMS = { i: 2, h: 15, r: 5, d: 8, w: 10 };
+const LETTER_NAME = { i: 'Imposter', h: 'Forehead Frenzy', r: 'Blind Rank', d: 'Bid Draft', w: 'Who Am I?' };
 const RULES = {
   imp: { title: 'How to play Imposter', steps: [
     'Pass the phone around. Each person holds down their card to see it in secret, and it flips back over as soon as they let go. Everyone gets the same secret word, except the imposter, who only gets a hint.',
@@ -56,7 +57,13 @@ const RULES = {
     'Everyone else gives clues: describe it, act it out, hum it. No saying the word or any part of it.',
     'Got it? Tap the bottom half of the screen. Stuck? Tap the top half to pass.',
     'Get as many as you can before time runs out, then hand the phone to the next guesser.'
-  ], tip: '' }
+  ], tip: '' },
+  who: { title: 'How to play Who Am I?', steps: [
+    'Hand the phone to a friend. They point the camera at you, and a character pops up over your head, like a filter.',
+    'Everyone can see who you are except you, so don’t look at the screen!',
+    'Ask yes-or-no questions, like “Am I a cartoon?”, until you work out who you are. Playing with clues? Then everyone else describes the character instead, without saying the name.',
+    'Whoever holds the phone taps Got it when you say the name, or Pass to skip it. Get as many as you can before time runs out, then the next person guesses.'
+  ], tip: 'No camera? Play without it: the card shows on a plain screen, so hold the phone where only the others can see it. The camera picture stays on the phone. It is never saved or sent anywhere.' }
 };
 
 /* ---------- categories ---------- */
@@ -76,13 +83,14 @@ function hintFor(catId, word) {
 }
 function customCats() {
   // Not in Blind Rank: its winner is decided by the AI's ranking, and only the built-in categories have one.
-  return S.custom.map(c => ({ id: c.id, name: c.name, emoji: c.emoji || '⭐', modes: 'ihd', rank: '1 = best', draft: 'Draft the best lineup from ' + c.name + '.', items: c.items, custom: true }));
+  // Who Am I? takes them all, so you can put your own people over someone's head.
+  return S.custom.map(c => ({ id: c.id, name: c.name, emoji: c.emoji || '⭐', modes: 'ihdw', rank: '1 = best', draft: 'Draft the best lineup from ' + c.name + '.', items: c.items, custom: true }));
 }
 function allCats() { return customCats().concat(BUILTIN); }
 function catById(id) { return allCats().find(c => c.id === id) || null; }
 function catsFor(letter) { return allCats().filter(c => c.modes.indexOf(letter) >= 0 && c.items.length >= MIN_ITEMS[letter]); }
 function pickCat(mode, letter) { const cats = catsFor(letter); return cats.find(c => c.id === S.cfg[mode].cat) || cats[0]; }
-function fitsIn(c) { return ['i', 'h', 'r', 'd'].filter(l => c.modes.indexOf(l) >= 0 && c.items.length >= MIN_ITEMS[l]); }
+function fitsIn(c) { return ['i', 'h', 'r', 'd', 'w'].filter(l => c.modes.indexOf(l) >= 0 && c.items.length >= MIN_ITEMS[l]); }
 function modesText(c) { const f = fitsIn(c).map(l => LETTER_NAME[l]); return f.length ? 'Works in ' + f.join(', ') : 'Too few cards for any game yet'; }
 
 /* ---------- AI rankings: written ahead of time by Claude (ai.js), best first, so they work offline ---------- */
@@ -116,7 +124,8 @@ const DEF = {
   bid: { cat: 'heroes', slots: 5, p1: '', p2: '' },
   rank: { cat: 'fastfood', size: 7 },
   vs: { p1: '', p2: '' },
-  head: { cats: [], time: 60, rot: 1 }
+  head: { cats: [], time: 60, rot: 1 },
+  who: { cats: [], time: 90, style: 'yn', cam: 'environment' }
 };
 const asArr = (v, d) => Array.isArray(v) ? v : d;
 const S = {
@@ -132,6 +141,7 @@ const savedCfg = store.get('cfg', {}) || {};
 for (const k in DEF) S.cfg[k] = Object.assign({}, DEF[k], savedCfg[k] || {});
 S.cfg.imp.cats = asArr(S.cfg.imp.cats, []);
 S.cfg.head.cats = asArr(S.cfg.head.cats, []);
+S.cfg.who.cats = asArr(S.cfg.who.cats, []);
 // Word hints became the default; move anyone still on the old default over once.
 if (S.cfg.imp.hv !== 2) { if (S.cfg.imp.hint === 'cat') S.cfg.imp.hint = 'word'; S.cfg.imp.hv = 2; }
 // The 1v1 names used to live with Bid Draft; both 1v1 games share them now.
@@ -347,7 +357,8 @@ function wake(on) {
   } catch (e) { /* screen may sleep */ }
 }
 function stopTimers() {
-  clearInterval(T.imp); clearInterval(T.hd);
+  clearInterval(T.imp); clearInterval(T.hd); clearInterval(T.who); clearTimeout(T.shuf);
+  camStop();
   clearTimeout(T.cd); clearTimeout(T.flash); clearTimeout(T.end); clearTimeout(T.drum); clearTimeout(T.vbr);
   wake(false);
 }
@@ -374,6 +385,7 @@ function after() {
     if (g.mode === 'head' && (g.phase === 'count' || g.phase === 'play' || g.phase === 'end')) bindStage();
     if (g.mode === 'imp' && (g.phase === 'deal' || g.phase === 'peekcard')) bindHold();
     if (g.mode === 'vibe' && g.phase === 'clue') bindPeek();
+    if (g.mode === 'who' && WHO_LIVE.indexOf(g.phase) >= 0) whoBind();
   }
 }
 
@@ -443,7 +455,7 @@ A.share = () => {
   const copy = () => copyText(SITE, 'Link copied. Paste it to your friends');
   SFX.pop(); buzz('pop');
   if (!navigator.share) { copy(); return; }
-  navigator.share({ title: 'Free For All', text: 'Free party games for your phone: Imposter, Vibe Check, Bid Draft, Blind Rank and Forehead Frenzy. No ads, every category unlocked.', url: SITE })
+  navigator.share({ title: 'Free For All', text: 'Free party games for your phone: Imposter, Vibe Check, Bid Draft, Blind Rank, Forehead Frenzy and Who Am I? No ads, every category unlocked.', url: SITE })
     .catch(e => { if (!e || e.name !== 'AbortError') copy(); });
 };
 
@@ -451,10 +463,10 @@ A.share = () => {
 V.home = () => `
   <header>
     <div class="home-top"><h1 class="logo">Free For All</h1><svg class="fan" viewBox="0 0 120 84" aria-hidden="true"><use href="#spr-fan"/></svg></div>
-    <p class="sub">Five pass-the-phone party games. ${BUILTIN.length} categories, every one unlocked. No ads.</p>
+    <p class="sub">Six pass-the-phone party games. ${BUILTIN.length} categories, every one unlocked. No ads.</p>
     ${installCard()}
   </header>
-  <section class="decks" aria-label="Games">${ORDER.map(k => { const m = MODES[k]; return `<button class="deck" style="--c:${m.color}" data-a="setup" data-v="${k}"><span><span class="deck-name">${m.name}</span><span class="deck-blurb">${m.blurb}</span><span class="deck-meta">${m.meta}</span></span><svg viewBox="0 0 160 120" aria-hidden="true"><use href="#${m.art}"/></svg></button>`; }).join('')}</section>
+  <section class="decks" aria-label="Games">${ORDER.map(k => { const m = MODES[k]; return `<button class="deck" style="--c:${m.color}" data-a="setup" data-v="${k}"><span><span class="deck-name">${m.name}${m.isNew ? '<span class="deck-new">New</span>' : ''}</span><span class="deck-blurb">${m.blurb}</span><span class="deck-meta">${m.meta}</span></span><svg viewBox="0 0 160 120" aria-hidden="true"><use href="#${m.art}"/></svg></button>`; }).join('')}</section>
   <button class="btn sendbtn" data-a="share">${SHARE_ICO}Send to friends</button>
   <nav class="util" aria-label="More">
     <button class="btn ghost sm" data-a="go" data-v="players">Players · ${S.players.length}</button>
@@ -483,7 +495,7 @@ V.cats = () => {
 };
 function ceCount(text) {
   const p = L.parseCards(text), n = p.items.length, hn = Object.keys(p.hints).length;
-  const f = ['i', 'h', 'd'].filter(l => n >= MIN_ITEMS[l]).map(l => LETTER_NAME[l]);
+  const f = ['i', 'h', 'd', 'w'].filter(l => n >= MIN_ITEMS[l]).map(l => LETTER_NAME[l]);
   return `${plural(n, 'card')}${hn ? `, ${hn} with imposter hints` : ''}. ${f.length ? 'Works in ' + f.join(', ') + '.' : 'Add at least 2 to play.'}${n < MIN_ITEMS.h ? ` Forehead Frenzy needs ${MIN_ITEMS.h}.` : ''}`;
 }
 const cardsText = c => c.items.map(w => c.hints && c.hints[w] ? w + ' = ' + c.hints[w] : w).join('\n');
@@ -585,6 +597,15 @@ SETUP.head = () => {
     + panel('Round length', '', seg('head.time', [[30, '30 sec'], [60, '60 sec'], [90, '90 sec'], [120, '2 min']]))
     + panel('Guessers', 'optional, for a scoreboard', playerEditor())
     + cta('headStart', "Let's go", '');
+};
+SETUP.who = () => {
+  const cfg = S.cfg.who;
+  return top('Who Am I?', 'who')
+    + panel('Characters', cfg.cats.length ? cfg.cats.length + ' picked' : 'mix of everything', catPicker('who', 'w', true))
+    + panel('How you guess', '', `<div class="choices" role="radiogroup" aria-label="How you guess">${WHO_STYLES.map(o => choiceBtn('who.style', o, cfg.style)).join('')}</div>`)
+    + panel('Turn length', '', seg('who.time', [[60, '60 sec'], [90, '90 sec'], [120, '2 min'], [180, '3 min']]) + '<p class="note">It uses the camera if you let it. The picture stays on this phone and is never saved.</p>')
+    + panel('Guessers', 'optional, for a scoreboard', playerEditor())
+    + cta('whoStart', "Let's go", '');
 };
 
 /* ---------- Imposter ---------- */
@@ -1389,6 +1410,374 @@ function headEnd() {
 }
 A.hdNext = () => { S.g.phase = 'ready'; render(); window.scrollTo(0, 0); SFX.whoosh(); };
 
+/* ---------- Who Am I? ---------- */
+// A friend points the phone's camera at the guesser, and a card with a character floats over the guesser's
+// head, like a filter: everyone can see it but them. The face finder (face.js) keeps the card on their head as
+// they move. Without a camera the card shows on a plain screen instead. The picture never leaves the phone.
+const FACE = window.FFAFace;
+const WHO = { K: null, P: null, vid: null, stream: null, facing: 'environment', track: null, cv: null, cx: null, px: null, face: null, seenAt: 0, lastDet: 0, pos: null, found: null, raf: 0, els: null };
+const WHO_LIVE = ['aim', 'count', 'play', 'end'];
+const whoLive = () => !!S.g && S.g.mode === 'who' && S.screen === 'game' && WHO_LIVE.indexOf(S.g.phase) >= 0;
+const camOK = () => !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia) && window.isSecureContext !== false;
+const CAM_ICO = '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8.5A2.5 2.5 0 0 1 5.5 6H7l1.6-2h6.8L17 6h1.5A2.5 2.5 0 0 1 21 8.5v8a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 16.5z"/><circle cx="12" cy="12.5" r="3.6"/></svg>';
+const FLIP_ICO = '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 10a8 8 0 0 1 14-3.5M19.5 14a8 8 0 0 1-14 3.5"/><path d="M19 3v4h-4M5 21v-4h4"/></svg>';
+// Head and shoulders, standing in for the guesser when there's no camera.
+const WHO_DUMMY = '<svg class="wh-dummy" id="wh-guide" viewBox="0 0 200 230" aria-hidden="true"><path d="M14 230q8-70 86-70t86 70z"/><ellipse cx="100" cy="88" rx="54" ry="66"/></svg>';
+const WHO_STYLES = [
+  ['yn', 'Yes or no questions', 'The guesser asks things like “Am I real?” and everyone else only answers yes or no.'],
+  ['clue', 'Clues', 'Everyone else describes the character, acts it out or does the voice. No saying the name.']
+];
+const CAM_ERR = {
+  framed: ['The camera only works on the app’s own website', 'Open jordankyee-star.github.io/free-for-all to use it, or play without the camera.'],
+  blocked: ['The camera is blocked', 'Allow the camera for this website, then try again. On an iPhone: Settings, then Apps, then Safari, then Camera.'],
+  none: ['No camera found', 'This device has no camera the game can use. You can still play without it.'],
+  busy: ['The camera is busy', 'Another app is using it. Close that app, then try again.'],
+  other: ['The camera didn’t start', 'Try again, or play without the camera.']
+};
+function camErr(e) {
+  const n = e && e.name;
+  if (n === 'NotAllowedError' || n === 'SecurityError' || n === 'PermissionDeniedError') return framed ? 'framed' : 'blocked';
+  if (n === 'NotFoundError' || n === 'OverconstrainedError' || n === 'DevicesNotFoundError') return 'none';
+  if (n === 'NotReadableError' || n === 'TrackStartError' || n === 'AbortError') return 'busy';
+  return 'other';
+}
+
+// The face finder's data file loads once, the first time it's needed. It's saved for offline play like the rest.
+function faceLoad() {
+  if (WHO.K) return Promise.resolve(WHO.K);
+  if (!WHO.P) {
+    WHO.P = (FACE && window.fetch ? fetch('vendor/pico/facefinder').then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.arrayBuffer(); }) : Promise.reject(new Error('no face finder')))
+      .then(buf => (WHO.K = FACE.parse(buf)))
+      .catch(() => { WHO.P = null; return null; });
+  }
+  return WHO.P;
+}
+
+/* the camera */
+function camVideo() {
+  if (!WHO.vid) {
+    const v = document.createElement('video');
+    v.className = 'camvid'; v.muted = true; v.playsInline = true; v.autoplay = true;
+    ['muted', 'playsinline', 'autoplay'].forEach(a => v.setAttribute(a, ''));
+    v.setAttribute('aria-hidden', 'true');
+    document.body.appendChild(v);
+    WHO.vid = v;
+  }
+  return WHO.vid;
+}
+function camStart(facing) {
+  camStop();
+  const g = S.g;
+  return navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: facing }, width: { ideal: 1280 }, height: { ideal: 720 } } })
+    .then(stream => {
+      // The turn may have ended while the phone asked about the camera.
+      if (S.g !== g || !whoLive() || g.nocam) { stream.getTracks().forEach(t => t.stop()); return; }
+      const v = camVideo();
+      WHO.stream = stream; WHO.facing = facing;
+      v.srcObject = stream;
+      v.classList.toggle('mirror', facing === 'user');
+      document.body.classList.add('cam-on');
+      const p = v.play();
+      if (p && p.catch) p.catch(() => { /* it plays once the frames arrive */ });
+      whoTip();
+    });
+}
+function camStop() {
+  if (WHO.stream) { WHO.stream.getTracks().forEach(t => { try { t.stop(); } catch (e) { /* already stopped */ } }); WHO.stream = null; }
+  if (WHO.vid) WHO.vid.srcObject = null;
+  document.body.classList.remove('cam-on');
+}
+
+/* the card over the guesser's head */
+function whoBind() {
+  const st = document.getElementById('wh-stage');
+  if (!st) return;
+  WHO.els = { st, card: document.getElementById('wh-card'), word: document.getElementById('wh-w'), guide: document.getElementById('wh-guide'), top: document.getElementById('wh-top'), bot: document.getElementById('wh-bot'), tip: document.getElementById('wh-tip') };
+  whoMeasure();
+  st.classList.toggle('wh-found', !!WHO.found);
+  whoFit(); whoTip();
+  whoPlace(performance.now(), !WHO.pos);
+  if (!WHO.raf) WHO.raf = requestAnimationFrame(whoLoop);
+}
+// Where the top bar ends, where the buttons start and where the card waits when there's no face.
+function whoMeasure() {
+  const e = WHO.els;
+  if (!e) return;
+  e.topB = e.top ? e.top.getBoundingClientRect().bottom : 60;
+  e.botT = e.bot ? e.bot.getBoundingClientRect().top : window.innerHeight;
+  e.rest = e.guide ? e.guide.getBoundingClientRect().top - 20 : window.innerHeight * 0.42;
+}
+// The biggest text that fits the card in two lines or less.
+function whoFit() {
+  const e = WHO.els;
+  if (!e || !e.word) return;
+  const sp = e.word, big = e.card.classList.contains('wh-big');
+  let size = big ? 80 : 52;
+  for (let i = 0; i < 30; i++) {
+    sp.style.fontSize = size + 'px';
+    if ((sp.scrollWidth <= sp.clientWidth + 1 && sp.offsetHeight <= size * (big ? 1.1 : 2.25)) || size <= 20) break;
+    size = Math.floor(size * 0.92);
+  }
+}
+function whoSay(text, big) {
+  const e = WHO.els;
+  if (!e || !e.word) return;
+  e.word.textContent = text;
+  e.card.classList.toggle('wh-big', !!big);
+  whoFit();
+}
+function whoTip() {
+  const e = WHO.els, g = S.g;
+  if (!e || !e.tip || !g || g.mode !== 'who') return;
+  const nm = g.cur || 'the guesser';
+  let t = '';
+  if (g.phase === 'end') t = '';
+  else if (g.nocam) t = 'Hold it so only the others can see';
+  else if (!WHO.stream) t = 'Starting the camera…';
+  else if (!WHO.K) t = `Keep ${nm}’s head under the card`;
+  else if (!WHO.found) t = `Point the camera at ${nm}`;
+  else if (g.phase === 'aim') t = `Found ${nm}! Tap Start`;
+  else t = g.style === 'clue' ? 'Clues only. No saying the name!' : 'Only answer yes or no!';
+  e.tip.textContent = t; e.tip.hidden = !t;
+}
+// Glide the card toward its spot: just over the face when there is one, else over the outline in the middle.
+function whoPlace(now, snap) {
+  const e = WHO.els;
+  if (!e || !e.card || !e.card.isConnected) return;
+  const W = window.innerWidth, cw = e.card.offsetWidth, ch = e.card.offsetHeight;
+  const f = WHO.face && now - WHO.seenAt < 700 ? WHO.face : null;
+  let x = W / 2, y = e.rest, k = 1;
+  if (f) { k = L.clamp(f.size * 2.6 / cw, 0.7, 1.05); x = f.x; y = f.y - f.size * 0.8 - 16; }
+  const half = cw * k / 2, aim = x;
+  x = L.clamp(x, half + 6, W - half - 6);
+  y = Math.max(e.topB + ch * k + 6, Math.min(y, e.botT - 40));
+  const p = WHO.pos;
+  if (!p || snap) WHO.pos = { x, y, k, tip: 0 };
+  else { p.x += (x - p.x) * 0.24; p.y += (y - p.y) * 0.24; p.k += (k - p.k) * 0.24; }
+  const q = WHO.pos;
+  // Near the edge of the screen the card can't sit right over the head, so its point slides over to aim at it.
+  const tip = L.clamp((aim - q.x) / q.k, 34 - cw / 2, cw / 2 - 34);
+  q.tip = snap ? tip : q.tip + (tip - q.tip) * 0.24;
+  e.card.style.transform = `translate(${(q.x - cw / 2).toFixed(1)}px,${(q.y - ch).toFixed(1)}px) scale(${q.k.toFixed(3)})`;
+  e.card.style.setProperty('--tip', q.tip.toFixed(1) + 'px');
+  if (!!f !== WHO.found) {
+    WHO.found = !!f; e.st.classList.toggle('wh-found', WHO.found); whoTip();
+    if (WHO.found && S.g.phase === 'aim') { SFX.pop(); buzz('pop'); }
+  }
+}
+// About 25 face checks a second while it has the face; fewer while it searches the whole picture, which costs more.
+function whoLoop(now) {
+  if (!whoLive()) { WHO.raf = 0; return; }
+  WHO.raf = requestAnimationFrame(whoLoop);
+  const g = S.g, v = WHO.vid;
+  if (!g.nocam && WHO.K && WHO.stream && v && v.readyState >= 2 && v.videoWidth) {
+    const gap = WHO.face && now - WHO.seenAt < 400 ? 40 : 110;
+    if (now - WHO.lastDet >= gap) { WHO.lastDet = now; try { whoDetect(v, now); } catch (e) { /* try the next frame */ } }
+  }
+  whoPlace(now);
+}
+function whoDetect(v, now) {
+  const W = window.innerWidth, H = window.innerHeight, vw = v.videoWidth, vh = v.videoHeight;
+  // Only the part of the video that's on screen: it covers the screen, so its edges are cut off.
+  const k = Math.max(W / vw, H / vh), sw = W / k, sh = H / k;
+  // 240 pixels across the short side: enough for a face across the room, small enough to check 25 times a second.
+  const sc = 240 / Math.min(W, H), dw = Math.round(W * sc), dh = Math.round(H * sc);
+  if (!WHO.cv) { WHO.cv = document.createElement('canvas'); WHO.cx = WHO.cv.getContext('2d', { willReadFrequently: true }); }
+  if (WHO.cv.width !== dw || WHO.cv.height !== dh) { WHO.cv.width = dw; WHO.cv.height = dh; WHO.px = new Uint8Array(dw * dh); if (WHO.track) WHO.track.reset(); }
+  WHO.cx.drawImage(v, (vw - sw) / 2, (vh - sh) / 2, sw, sh, 0, 0, dw, dh);
+  if (!WHO.track) WHO.track = FACE.tracker(WHO.K);
+  const f = WHO.track.step(FACE.gray(WHO.cx.getImageData(0, 0, dw, dh).data, WHO.px), dh, dw);
+  if (!f) return;
+  const s = W / dw;
+  // The selfie camera shows a mirror image, so flip the face across too.
+  WHO.face = { x: WHO.facing === 'user' ? W - f.x * s : f.x * s, y: f.y * s, size: f.size * s };
+  WHO.seenAt = now;
+}
+function whoFlash(cls, text, sub) {
+  const f = document.getElementById('wh-flash');
+  if (f) { f.className = 'wh-flash' + (cls ? ' ' + cls : ''); f.innerHTML = text ? `<b>${esc(text)}</b>${sub ? `<small>${esc(sub)}</small>` : ''}` : ''; }
+}
+
+/* the turn */
+A.whoStart = () => {
+  const cfg = S.cfg.who, pool = catsFor('w');
+  let ids = cfg.cats.filter(id => pool.some(c => c.id === id));
+  if (!ids.length) ids = pool.map(c => c.id);
+  stopTimers();
+  S.g = { mode: 'who', cats: ids, time: cfg.time, style: cfg.style, names: S.players.slice(), pi: 0, rounds: 0, scores: {}, deck: [], di: 0, word: null, res: [], phase: 'ready', lock: true, endAt: 0, cur: null, lastName: null, nocam: false, camErr: null };
+  S.mode = 'who'; go('game');
+  SFX.shuffle(); buzz('deal');
+  faceLoad();
+};
+// The camera (or the plain screen) comes up, with a "?" card waiting over the guesser's head.
+function whoAim(nocam) {
+  const g = S.g;
+  g.nocam = !!nocam; g.camErr = null;
+  g.cur = g.names.length ? g.names[g.pi % g.names.length] : null;
+  g.deck = draw(g.cats); g.di = 0; g.res = []; g.word = null; g.lock = true;
+  g.phase = 'aim'; wake(true);
+  WHO.face = null; WHO.pos = null; WHO.found = null;
+  if (WHO.track) WHO.track.reset();
+  render();
+  if (!nocam) faceLoad().then(() => whoTip());
+}
+A.whoCam = () => {
+  const g = S.g;
+  if (!g || g.phase !== 'ready') return;
+  if (!camOK()) { A.whoNoCam(); return; }
+  whoAim(false); SFX.whoosh();
+  camStart(S.cfg.who.cam).catch(e => {
+    if (S.g !== g || g.phase !== 'aim' || g.nocam) return;
+    camStop(); wake(false); g.phase = 'ready'; g.camErr = camErr(e); render(); window.scrollTo(0, 0); SFX.error(); buzz('error');
+  });
+};
+A.whoNoCam = () => { const g = S.g; if (!g || g.phase !== 'ready') return; camStop(); whoAim(true); SFX.whoosh(); };
+A.whoFlip = () => {
+  const g = S.g;
+  if (!g || g.nocam || !whoLive()) return;
+  const was = WHO.facing, f = was === 'user' ? 'environment' : 'user';
+  S.cfg.who.cam = f; saveCfg(); SFX.flip(); buzz('flip');
+  WHO.face = null; if (WHO.track) WHO.track.reset();
+  camStart(f).catch(() => { toast('That camera didn’t start'); S.cfg.who.cam = was; saveCfg(); camStart(was).catch(() => {}); });
+};
+A.whoGo = () => {
+  const g = S.g;
+  if (!g || g.phase !== 'aim') return;
+  g.phase = 'count'; render();
+  let n = 3;
+  const step = () => {
+    if (S.g !== g || g.phase !== 'count') return;
+    if (n > 0) { whoSay(String(n), true); SFX.count(); buzz('count'); n--; T.cd = setTimeout(step, 800); }
+    else { SFX.go(); buzz('go'); whoPlay(); }
+  };
+  step();
+};
+function whoPlay() {
+  const g = S.g;
+  g.phase = 'play'; g.endAt = Date.now() + g.time * 1000; g.lastSec = g.time;
+  render();
+  whoNext();
+  clearInterval(T.who); T.who = setInterval(whoTick, 100); whoTick();
+}
+// Like the filter: names flick past fast, slow down, and land on the guesser's character.
+function whoNext() {
+  const g = S.g;
+  if (g.di >= g.deck.length) { g.deck = draw(g.cats); g.di = 0; }
+  g.word = g.deck[g.di++]; g.lock = true;
+  const final = g.word.w, pool = g.deck, steps = [50, 55, 60, 68, 78, 92, 110, 135];
+  let i = 0;
+  clearTimeout(T.shuf);
+  const e = WHO.els;
+  if (e && e.card) e.card.classList.add('wh-spin');
+  const spin = () => {
+    if (S.g !== g || g.phase !== 'play') return;
+    if (i < steps.length) {
+      let w = pool[(Math.random() * pool.length) | 0].w;
+      if (w === final) w = pool[(g.di + i) % pool.length].w;
+      whoSay(w); SFX.tick(); T.shuf = setTimeout(spin, steps[i++]);
+      return;
+    }
+    const el = WHO.els;
+    if (el && el.card) el.card.classList.remove('wh-spin');
+    whoSay(final);
+    if (el && el.word) bump(el.word);
+    SFX.deal(); buzz('deal'); g.lock = false;
+  };
+  spin();
+}
+function whoTick() {
+  const g = S.g;
+  if (!g || g.mode !== 'who' || g.phase !== 'play') { clearInterval(T.who); return; }
+  const left = Math.max(0, (g.endAt - Date.now()) / 1000), s = Math.ceil(left);
+  const bar = document.getElementById('wh-bar'), sec = document.getElementById('wh-sec');
+  if (bar) bar.style.transform = `scaleX(${left / g.time})`;
+  if (sec) sec.textContent = s;
+  // Ticks for the last 10 seconds, beeps for the last 5.
+  if (s !== g.lastSec) { g.lastSec = s; if (s > 0 && s <= 5) { SFX.beep(); buzz('warn'); } else if (s > 0 && s <= 10) SFX.tick(); }
+  if (left <= 0) whoEnd();
+}
+function whoAnswer(ok) {
+  const g = S.g;
+  if (!g || g.mode !== 'who' || g.phase !== 'play' || g.lock || !g.word) return;
+  g.lock = true; g.res.push({ w: g.word.w, ok }); markUsed([g.word]); g.word = null;
+  const sc = document.getElementById('wh-score');
+  if (sc) { sc.textContent = g.res.filter(r => r.ok).length; bump(sc); }
+  whoFlash(ok ? 'ok' : 'no', ok ? 'Got it!' : 'Pass');
+  if (ok) { SFX.ok(); buzz('ok'); } else { SFX.pass(); buzz('pass'); }
+  clearTimeout(T.flash);
+  T.flash = setTimeout(() => { if (S.g === g && g.phase === 'play') { whoFlash(''); whoNext(); } }, 650);
+}
+A.whoOk = () => whoAnswer(true);
+A.whoPass = () => whoAnswer(false);
+// Time's up: show the guesser who they were, then the results.
+function whoEnd() {
+  const g = S.g;
+  clearInterval(T.who); clearTimeout(T.flash); clearTimeout(T.shuf);
+  g.phase = 'end'; g.lock = true; SFX.buzzer(); buzz('buzzer');
+  const last = g.word;
+  if (last) { g.res.push({ w: last.w, ok: false, late: true }); markUsed([last]); }
+  g.word = null;
+  whoFlash('end', 'Time!', last ? (g.cur ? g.cur + ' was ' : 'It was ') + last.w : '');
+  const bot = document.getElementById('wh-bot');
+  if (bot) bot.innerHTML = '';
+  whoTip();
+  const ok = g.res.filter(r => r.ok).length, key = g.cur || 'Turn ' + (g.rounds + 1);
+  g.scores[key] = (g.scores[key] || 0) + ok; g.rounds++; g.lastName = g.cur;
+  if (g.names.length) g.pi = (g.pi + 1) % g.names.length;
+  T.end = setTimeout(() => {
+    if (S.g !== g) return;
+    camStop(); g.phase = 'results'; wake(false); render(); window.scrollTo(0, 0);
+    const clue = g.style === 'clue';
+    if (ok >= (clue ? 8 : 4)) { SFX.win(); confetti(50); } else if (ok >= (clue ? 5 : 2)) { SFX.great(); confetti(40); } else if (ok > 0) SFX.good(); else SFX.meh();
+  }, 2200);
+}
+A.whoNext = () => { const g = S.g; g.phase = 'ready'; g.camErr = null; render(); window.scrollTo(0, 0); SFX.whoosh(); };
+
+function whoStage() {
+  const g = S.g, ok = g.res.filter(r => r.ok).length;
+  const left = g.phase === 'play' ? Math.max(0, Math.ceil((g.endAt - Date.now()) / 1000)) : g.time;
+  let bot = '';
+  if (g.phase === 'aim') bot = `${g.nocam ? '' : `<button class="btn wh-flipcam" data-a="whoFlip" aria-label="Switch camera">${FLIP_ICO}</button>`}<button class="btn go" data-a="whoGo">Start · ${g.time} sec</button>`;
+  else if (g.phase === 'play') bot = '<button class="btn wh-no" data-a="whoPass">✕ Pass</button><button class="btn wh-yes" data-a="whoOk">✓ Got it</button>';
+  const big = g.phase === 'aim' || g.phase === 'count';
+  const word = g.phase === 'play' && g.word ? esc(g.word.w) : g.phase === 'aim' ? '?' : '';
+  return `<div class="wh-stage${g.nocam ? ' wh-nocam' : ''}" id="wh-stage">
+    ${g.nocam ? WHO_DUMMY : '<div class="wh-guide" id="wh-guide" aria-hidden="true"></div>'}
+    <div class="wh-card${big ? ' wh-big' : ''}" id="wh-card"><span id="wh-w">${word}</span></div>
+    <div class="wh-top" id="wh-top"><button class="wh-x" data-a="quit" aria-label="Stop this turn">×</button><div class="wh-time"><i id="wh-bar"${g.phase === 'play' ? '' : ' style="transform:scaleX(1)"'}></i></div><span class="wh-score" id="wh-score" aria-label="Points">${ok}</span><span class="wh-sec" id="wh-sec">${left}</span></div>
+    <p class="wh-tip" id="wh-tip" hidden></p>
+    <div class="wh-bot" id="wh-bot">${bot}</div>
+    <div class="wh-flash" id="wh-flash" aria-live="assertive"></div>
+  </div>`;
+}
+GAME.who = () => {
+  const g = S.g;
+  if (WHO_LIVE.indexOf(g.phase) >= 0) return whoStage();
+  if (g.phase === 'ready') {
+    const nm = g.names.length ? g.names[g.pi % g.names.length] : null, err = g.camErr && CAM_ERR[g.camErr];
+    const ask = g.style === 'clue' ? 'Everyone else gives clues: describe the character, act it out, do the voice. No saying the name!' : 'Ask yes-or-no questions, like “Am I a cartoon?”, until you know who you are.';
+    const go2 = camOK()
+      ? `<button class="btn big go" data-a="whoCam">${CAM_ICO}${err ? 'Try the camera again' : 'Start the camera'}</button><button class="btn ghost" data-a="whoNoCam">Play without the camera</button>`
+      : `<section class="panel"><p>This browser can’t use the camera here, so the card shows on a plain screen. Hold the phone so only the others can see it.</p></section><button class="btn big go" data-a="whoNoCam">Start · ${g.time} seconds</button>`;
+    return gtop('Who Am I?') + `<div class="stage"><p class="kick">${nm ? 'Up next' : 'Turn ' + (g.rounds + 1)}</p><h2 class="huge">${nm ? esc(nm) + ' is guessing' : 'Who’s guessing?'}</h2>
+      <section class="panel how"><p><b>Hand the phone to a friend.</b> They point the camera at ${nm ? esc(nm) : 'the guesser'}, and a character pops up over ${nm ? esc(nm) + '’s' : 'their'} head.</p><p><b>${nm ? esc(nm) + ', don’t' : 'Guesser, don’t'} look at the screen!</b> ${ask}</p><p>Whoever holds the phone taps <b>Got it</b> or <b>Pass</b>.</p></section>
+      ${err ? `<section class="panel camerr" role="alert"><h3>${esc(err[0])}</h3><p>${esc(err[1])}</p></section>` : ''}${go2}</div>`;
+  }
+  const ok = g.res.filter(r => r.ok).length, nextNm = g.names.length ? g.names[g.pi % g.names.length] : null;
+  const keys = Object.keys(g.scores).sort((a, b) => g.scores[b] - g.scores[a]);
+  const board = keys.length > 1 ? panel('Scoreboard', '', `<ol class="board">${keys.map(k => `<li><span>${esc(k)}</span><b>${g.scores[k]}</b></li>`).join('')}</ol>`) : '';
+  return gtop('Who Am I?') + `<div class="stage" style="justify-content:flex-start"><p class="kick">${g.lastName ? esc(g.lastName) + '’s turn' : 'Turn over'}</p><h2 class="huge">${plural(ok, 'point')}</h2>
+    <ul class="res">${g.res.map(r => `<li class="${r.ok ? 'ok' : 'no'}"><span aria-hidden="true">${r.ok ? '✓' : '✗'}</span>${esc(r.w)}${r.late ? ' <small>(time ran out)</small>' : ''}</li>`).join('') || '<li class="no">No cards this turn</li>'}</ul>
+    ${board}<div class="acts"><button class="btn big go" data-a="whoNext">${nextNm ? 'Next up: ' + esc(nextNm) : 'Next turn'}</button><button class="btn ghost" data-a="setup" data-v="who">Change characters</button></div></div>`;
+};
+// iPhones stop the camera while the app is in the background: start it again on the way back.
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden || !whoLive() || S.g.nocam || !camOK()) return;
+  const live = WHO.stream && WHO.stream.getVideoTracks().some(t => t.readyState === 'live');
+  if (!live) camStart(WHO.facing || S.cfg.who.cam).catch(() => { /* the buttons still work */ });
+  else if (WHO.vid && WHO.vid.paused) WHO.vid.play().catch(() => {});
+});
+
 /* ---------- general actions ---------- */
 A.go = v => { if (v === 'cats' || v === 'home') S.edit = null; go(v); };
 A.setup = v => { stopTimers(); S.g = null; S.mode = v; go('setup'); SFX.open(); };
@@ -1559,12 +1948,18 @@ document.addEventListener('keydown', e => {
     else if (e.key === 'ArrowUp' || e.key === 'Backspace') { e.preventDefault(); headAnswer(false); }
     return;
   }
+  if (g && g.mode === 'who' && g.phase === 'play' && S.screen === 'game' && !S.modal) {
+    if (e.key === 'ArrowRight' || e.key === 'ArrowDown' || e.key === 'Enter') { e.preventDefault(); whoAnswer(true); }
+    else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp' || e.key === 'Backspace') { e.preventDefault(); whoAnswer(false); }
+    return;
+  }
   const t = e.target;
   if ((e.key === 'Enter' || e.key === ' ') && t && t.getAttribute && t.getAttribute('role') === 'button' && t.dataset.a) { e.preventDefault(); t.click(); }
 });
 document.addEventListener('toggle', e => { if (e.target && e.target.id === 'peek') S.peekOpen = e.target.open; }, true);
 window.addEventListener('resize', () => {
   const g = S.g;
+  if (whoLive()) { whoMeasure(); return; }
   if (!g || g.mode !== 'head' || S.screen !== 'game') return;
   if (g.phase === 'ready') { clearTimeout(T.rs); T.rs = setTimeout(render, 150); }
   else if (g.phase !== 'results') layoutStage();
@@ -1577,6 +1972,7 @@ function snapshot() {
   if (g && g.mode === 'imp') { g.run = false; if (g.phase === 'drum') g.phase = 'reveal'; }
   if (g && g.mode === 'bid' && g.phase === 'aidrum') g.phase = 'teams';
   if (g && g.mode === 'rank' && g.phase === 'rdrum') g.phase = 'result';
+  if (g && g.mode === 'who' && WHO_LIVE.indexOf(g.phase) >= 0) g.phase = 'ready';
   return { v: 1, screen: S.screen, mode: S.mode, g, edit: S.edit, players: S.players, custom: S.custom, cfg: S.cfg, sound: S.sound };
 }
 function start(data) {
@@ -1594,6 +1990,8 @@ function start(data) {
     // Blind Rank from before it was 1v1 (one shared list, or a group compare): start that game over.
     if (S.g && S.g.mode === 'rank' && (S.g.solo != null || !Array.isArray(S.g.names) || S.g.names.length !== 2 || S.g.phase === 'compare')) { S.g = null; S.screen = 'setup'; }
     if (S.g && S.g.mode === 'rank' && S.g.phase === 'rdrum') S.g.phase = 'result';
+    // The camera can't carry over a reload: go back to the hand-off screen.
+    if (S.g && S.g.mode === 'who' && WHO_LIVE.indexOf(S.g.phase) >= 0) { S.g.phase = 'ready'; S.g.camErr = null; }
     if (S.g && S.g.mode === 'vibe') { if (!Array.isArray(S.g.hist)) S.g.hist = []; if (!Array.isArray(S.g.players)) { S.g.players = []; S.g.rosters = [[], []]; } }
     if (S.screen === 'game' && (!S.g || !GAME[S.g.mode])) S.screen = 'home';
     if ((S.screen === 'setup' || S.screen === 'game') && !MODES[S.mode]) S.screen = 'home';

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Free For All</title>
-<meta name="claude:search" content="A pass-the-phone party game app with five games: Imposter (secret word and a hidden imposter), Vibe Check (give a clue for a hidden spot on a scale between two opposites), Bid Draft (auction with a budget to build the best team), Blind Rank (rank items as they appear) and Forehead Frenzy (phone on your forehead while friends give clues). Bright cobalt game-box look with chunky colored deck cards. 55 free categories plus your own custom ones, like Heads Up, Wavelength or Spyfall-style games.">
+<meta name="claude:search" content="A pass-the-phone party game app with six games: Imposter (secret word and a hidden imposter), Vibe Check (give a clue for a hidden spot on a scale between two opposites), Bid Draft (auction with a budget to build the best team), Blind Rank (rank items as they appear), Forehead Frenzy (phone on your forehead while friends give clues) and Who Am I? (a camera filter floats a character over the guesser's head while they ask yes-or-no questions). Bright cobalt game-box look with chunky colored deck cards. 58 free categories plus your own custom ones, like Heads Up, Wavelength or Spyfall-style games.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#2338e0">
 <link rel="manifest" href="manifest.webmanifest">
@@ -19,12 +19,12 @@
 <style>
 /* VOICE party night, loud and playful, built for passing one phone around a couch
    IDEA a box set of printed party decks: chunky cards on a cobalt game table
-   PICTURE five deck cards with drawn characters; in play, one huge card fills the phone
-   COLOUR cobalt ground #2338e0, white card stock, ink #14143c; decks in tomato, pink, gold, cyan, lime
+   PICTURE six deck cards with drawn characters; in play, one huge card fills the phone
+   COLOUR cobalt ground #2338e0, white card stock, ink #14143c; decks in tomato, pink, gold, cyan, lime, violet
    TYPE Lilita One for names and big words + Nunito for everything else
    LAYOUT one phone column; on a laptop the decks go two-up with the first spanning the top */
 :root{color-scheme:dark;--bg:#2338e0;--bg2:#1a2bb4;--ink:#14143c;--muted:#55597f;--on:#fff;--soft:#dfe4ff;
---red:#ff5a47;--pink:#ff74b8;--gold:#ffc93a;--cyan:#45d4ff;--lime:#bdf23f;--c:var(--gold);
+--red:#ff5a47;--pink:#ff74b8;--gold:#ffc93a;--cyan:#45d4ff;--lime:#bdf23f;--violet:#b88cff;--c:var(--gold);
 --disp:'Lilita One',ui-rounded,'Arial Rounded MT Bold',system-ui,sans-serif;
 --text:'Nunito',ui-rounded,system-ui,-apple-system,'Segoe UI',Roboto,sans-serif}
 :root[data-theme=light],:root[data-theme=dark]{color-scheme:dark}
@@ -47,6 +47,7 @@ h1,h2,h3,p,ol,ul{margin:0}
 .deck{display:grid;grid-template-columns:minmax(0,1fr) 112px;align-items:center;gap:6px;width:100%;text-align:left;background:var(--c);color:var(--ink);border:3px solid var(--ink);border-radius:24px;padding:14px 10px 16px 18px;box-shadow:0 6px 0 var(--ink);cursor:pointer;transition:transform .07s,box-shadow .07s}
 .deck:active{transform:translateY(4px);box-shadow:0 2px 0 var(--ink)}
 .deck-name{display:block;font:400 30px/1.02 var(--disp)}
+.deck-new{display:inline-block;margin-left:8px;padding:3px 9px;border-radius:99px;background:var(--ink);color:#fff;font:900 12px/1.3 var(--text);letter-spacing:.06em;text-transform:uppercase;vertical-align:6px}
 .deck-blurb{display:block;margin-top:6px;font-weight:700;font-size:15px;line-height:1.35}
 .deck-meta{display:inline-block;margin-top:10px;font-weight:800;font-size:13px;background:#fff;border:2px solid var(--ink);border-radius:99px;padding:2px 10px}
 .deck svg{display:block;width:112px;height:84px}
@@ -56,7 +57,7 @@ h1,h2,h3,p,ol,ul{margin:0}
 .foot{margin-top:18px;font-size:14px;font-weight:700;color:var(--soft)}
 .install{margin-top:16px;padding:12px 14px;border-radius:18px;background:var(--bg2);border:2px dashed rgba(255,255,255,.65);font-weight:700;color:#fff}
 .install .row{margin-top:10px}
-@media(min-width:820px){.decks{grid-template-columns:repeat(2,minmax(0,1fr))}.decks .deck:first-child{grid-column:1/-1}.deck{grid-template-columns:minmax(0,1fr) 150px}.deck svg{width:150px;height:112px}}
+@media(min-width:820px){.decks{grid-template-columns:repeat(2,minmax(0,1fr))}.deck{grid-template-columns:minmax(0,1fr) 150px}.deck svg{width:150px;height:112px}}
 
 /* buttons and controls */
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:11px 18px;border:3px solid var(--ink);border-radius:16px;background:#fff;color:var(--ink);font:800 17px/1.15 var(--text);box-shadow:0 5px 0 var(--ink);cursor:pointer;text-align:center;transition:transform .07s,box-shadow .07s;-webkit-user-select:none;user-select:none}
@@ -425,6 +426,42 @@ button.slot .st{font-weight:700;opacity:.85}
 .res li.ok{background:var(--lime);color:var(--ink)}
 .res li.no{background:rgba(255,255,255,.12);color:#fff;text-decoration:line-through;text-decoration-color:rgba(255,255,255,.6)}
 .res li span{font:900 18px var(--text);width:20px}
+.res li small{font-weight:700;opacity:.85}
+/* Who Am I?: the camera fills the screen and the character card rides on the guesser's head */
+.camvid{position:fixed;inset:0;z-index:40;width:100%;height:100%;object-fit:cover;background:#000;display:none;pointer-events:none}
+body.cam-on .camvid{display:block}
+.camvid.mirror{transform:scaleX(-1)}
+.wh-stage{position:fixed;inset:0;z-index:50;overflow:hidden;color:#fff;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.wh-stage.wh-nocam{background:radial-gradient(130% 75% at 50% 100%,#5b3fc4 0,#2a1d72 45%,#140f3a 100%)}
+.wh-top{position:absolute;left:0;right:0;top:0;z-index:3;display:flex;align-items:center;gap:10px;padding:max(10px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) 22px max(12px,env(safe-area-inset-left));background:linear-gradient(rgba(14,12,44,.78),rgba(14,12,44,0))}
+.wh-x{flex:none;width:44px;height:44px;border-radius:50%;border:2px solid rgba(255,255,255,.8);background:rgba(14,12,44,.4);color:#fff;font:700 24px/1 var(--text);cursor:pointer}
+.wh-time{flex:1;height:12px;border-radius:99px;background:rgba(255,255,255,.28);overflow:hidden}
+.wh-time i{display:block;height:100%;background:var(--violet);transform-origin:0 50%}
+.wh-score,.wh-sec{flex:none;min-width:40px;text-align:center;font:400 32px/1 var(--disp);font-variant-numeric:tabular-nums;text-shadow:0 3px 0 var(--ink)}
+.wh-score{color:var(--lime)}
+.wh-card{position:absolute;left:0;top:0;z-index:2;width:min(78vw,340px);padding:12px 14px 14px;background:#fff;color:var(--ink);border:4px solid var(--ink);border-radius:24px;text-align:center;transform-origin:50% 100%;will-change:transform;pointer-events:none;filter:drop-shadow(0 6px 0 var(--ink))}
+.wh-card::after{content:"";position:absolute;left:calc(50% + var(--tip,0px));bottom:-15px;width:22px;height:22px;margin-left:-11px;background:#fff;border-right:4px solid var(--ink);border-bottom:4px solid var(--ink);border-bottom-right-radius:5px;transform:rotate(45deg)}
+.wh-card span{display:block;font:400 52px/1.05 var(--disp);overflow-wrap:normal;word-break:normal;text-wrap:balance}
+.wh-card.wh-big span{line-height:1}
+.wh-card.wh-spin span{opacity:.55}
+.wh-guide{position:absolute;left:50%;top:44%;z-index:1;width:min(42vw,190px);aspect-ratio:3/4;transform:translateX(-50%);border:4px dashed rgba(255,255,255,.9);border-radius:50%;pointer-events:none;transition:opacity .25s}
+.wh-stage.wh-found .wh-guide{opacity:0}
+.wh-dummy{position:absolute;left:50%;bottom:calc(env(safe-area-inset-bottom) + 96px);z-index:1;width:min(62vw,290px);transform:translateX(-50%);fill:rgba(255,255,255,.16);pointer-events:none}
+.wh-tip{position:absolute;left:50%;bottom:calc(env(safe-area-inset-bottom) + 108px);z-index:3;transform:translateX(-50%);width:max-content;max-width:calc(100% - 24px);margin:0;padding:8px 16px;border-radius:99px;background:rgba(14,12,44,.78);font-weight:800;font-size:15px;line-height:1.3;text-align:center;pointer-events:none}
+.wh-tip[hidden]{display:none}
+.wh-bot{position:absolute;left:0;right:0;bottom:0;z-index:3;display:flex;gap:12px;min-height:96px;padding:24px max(14px,env(safe-area-inset-right)) max(14px,env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left));background:linear-gradient(rgba(14,12,44,0),rgba(14,12,44,.8))}
+.wh-bot .btn{flex:1;min-height:64px;font:400 24px/1 var(--disp)}
+.wh-bot .btn.wh-no{background:var(--red)}
+.wh-bot .btn.wh-yes{background:var(--lime)}
+.wh-bot .btn.wh-flipcam{flex:none;width:64px;padding:0}
+.wh-flash{position:absolute;inset:0;z-index:4;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:24px;color:var(--ink);text-align:center;visibility:hidden;pointer-events:none}
+.wh-flash b{font:400 clamp(56px,17vw,110px)/1 var(--disp)}
+.wh-flash small{max-width:22ch;font:800 22px/1.3 var(--text)}
+.wh-flash.ok{visibility:visible;background:rgba(189,242,63,.84)}
+.wh-flash.no{visibility:visible;background:rgba(255,90,71,.82)}
+.wh-flash.end{visibility:visible;background:rgba(255,201,58,.95)}
+.panel.camerr{background:#ffe1dc}
+.panel.camerr h3{margin-bottom:6px}
 
 /* categories */
 .crow{display:grid;grid-template-columns:34px minmax(0,1fr) auto;align-items:center;gap:10px;width:100%;min-height:52px;padding:8px 10px;border:0;border-top:1px solid rgba(20,20,60,.12);background:transparent;color:var(--ink);text-align:left;cursor:pointer}
@@ -564,13 +601,26 @@ button.slot .st{font-weight:700;opacity:.85}
     <ellipse cx="122" cy="38" rx="8" ry="12" fill="#fff" stroke="#14143c" stroke-width="4"/>
     <path d="M16 22l9 5M14 38h10M144 22l-9 5M146 38h-10" stroke="#14143c" stroke-width="3.5" stroke-linecap="round"/>
   </symbol>
+  <symbol id="spr-who" viewBox="0 0 160 120">
+    <path d="M14 34V16h18M146 34V16h-18M14 86v18h18M146 86v18h-18" fill="none" stroke="#14143c" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+    <circle cx="27" cy="29" r="4.5" fill="#ff5a47" stroke="#14143c" stroke-width="2"/>
+    <path d="M42 120q3-24 38-24t38 24z" fill="#14143c"/>
+    <circle cx="80" cy="79" r="25" fill="#fff" stroke="#14143c" stroke-width="4"/>
+    <path d="M97 62a24 24 0 0 1 0 34" fill="none" stroke="#14143c" stroke-width="6" stroke-linecap="round" opacity=".1"/>
+    <ellipse cx="71" cy="81" rx="5" ry="6" fill="#fff" stroke="#14143c" stroke-width="3"/><circle cx="72" cy="77.5" r="2.4" fill="#14143c"/>
+    <ellipse cx="89" cy="81" rx="5" ry="6" fill="#fff" stroke="#14143c" stroke-width="3"/><circle cx="90" cy="77.5" r="2.4" fill="#14143c"/>
+    <ellipse cx="80" cy="94" rx="3.4" ry="4" fill="#14143c"/>
+    <path d="M50 6h60a8 8 0 0 1 8 8v22a8 8 0 0 1-8 8H88l-8 8-8-8H50a8 8 0 0 1-8-8V14a8 8 0 0 1 8-8z" fill="#fff" stroke="#14143c" stroke-width="4" stroke-linejoin="round"/>
+    <text x="80" y="34" text-anchor="middle" font-family="Lilita One, Arial Rounded MT Bold, sans-serif" font-size="21" fill="#14143c">WHO?</text>
+  </symbol>
   <symbol id="spr-fan" viewBox="0 0 120 84">
     <g stroke="#14143c" stroke-width="3" stroke-linejoin="round">
-      <rect x="44" y="8" width="32" height="48" rx="6" fill="#ff5a47" transform="rotate(-32 60 76)"/>
-      <rect x="44" y="8" width="32" height="48" rx="6" fill="#ff74b8" transform="rotate(-16 60 76)"/>
-      <rect x="44" y="8" width="32" height="48" rx="6" fill="#ffc93a"/>
-      <rect x="44" y="8" width="32" height="48" rx="6" fill="#45d4ff" transform="rotate(16 60 76)"/>
-      <rect x="44" y="8" width="32" height="48" rx="6" fill="#bdf23f" transform="rotate(32 60 76)"/>
+      <rect x="44" y="8" width="32" height="48" rx="6" fill="#ff5a47" transform="rotate(-35 60 76)"/>
+      <rect x="44" y="8" width="32" height="48" rx="6" fill="#ff74b8" transform="rotate(-21 60 76)"/>
+      <rect x="44" y="8" width="32" height="48" rx="6" fill="#ffc93a" transform="rotate(-7 60 76)"/>
+      <rect x="44" y="8" width="32" height="48" rx="6" fill="#45d4ff" transform="rotate(7 60 76)"/>
+      <rect x="44" y="8" width="32" height="48" rx="6" fill="#bdf23f" transform="rotate(21 60 76)"/>
+      <rect x="44" y="8" width="32" height="48" rx="6" fill="#b88cff" transform="rotate(35 60 76)"/>
     </g>
   </symbol>
 </svg>
@@ -582,6 +632,7 @@ button.slot .st{font-weight:700;opacity:.85}
 <script src="hints.js"></script>
 <script src="ai.js"></script>
 <script src="logic.js"></script>
+<script src="face.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

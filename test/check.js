@@ -10,10 +10,10 @@ let problems = 0;
 const bad = msg => { problems++; console.log('  x ' + msg); };
 
 // ---- content ----
-const MIN = { i: 15, h: 40, r: 15, d: 30 };
+const MIN = { i: 15, h: 40, r: 15, d: 30, w: 40 };
 const ids = new Set();
 let total = 0;
-const perMode = { i: 0, h: 0, r: 0, d: 0 };
+const perMode = { i: 0, h: 0, r: 0, d: 0, w: 0 };
 for (const c of C.cats) {
   if (!c.id || !c.name || !c.emoji || !c.m || typeof c.items !== 'string') bad(`${c.id}: missing field`);
   if (ids.has(c.id)) bad(`duplicate id ${c.id}`);
@@ -194,8 +194,34 @@ t('shuffle keeps items', () => {
   assert.deepStrictEqual(b.slice().sort(), a); assert.deepStrictEqual(a, [1, 2, 3, 4, 5, 6]);
 });
 
+// ---- the Who Am I? face finder ----
+const Face = require(path.join(root, 'face.js'));
+const faceK = Face.parse(fs.readFileSync(path.join(root, 'vendor/pico/facefinder')));
+t('face finder file reads as 468 small trees', () => {
+  assert.strictEqual(faceK.depth, 6); assert.strictEqual(faceK.trees, 468);
+  assert.ok(Array.from(faceK.preds).every(Number.isFinite) && Array.from(faceK.cut).every(Number.isFinite));
+  assert.throws(() => Face.parse(new Uint8Array(100)));
+});
+t('face finder: no face in a blank or noisy picture', () => {
+  const w = 120, h = 200, o = { min: 16, max: 110, scale: 1.12, shift: 0.1 };
+  assert.strictEqual(Face.scan(faceK, new Uint8Array(w * h).fill(128), h, w, o).length, 0);
+  let seed = 7; const rnd = () => (seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff;
+  const noise = Uint8Array.from({ length: w * h }, () => rnd() * 255), tr = Face.tracker(faceK);
+  for (let i = 0; i < 3; i++) assert.strictEqual(tr.step(noise, h, w), null);
+});
+t('face finder merges overlapping hits', () => {
+  const cl = Face.cluster([[50, 50, 20, 3], [51, 50, 21, 2], [10, 10, 20, 1]], 0.2);
+  assert.strictEqual(cl.length, 2); assert.strictEqual(cl[0][3], 5); assert.strictEqual(cl[0][4], 2);
+  assert.strictEqual(Face.iou([0, 0, 10, 1], [0, 0, 10, 1]), 1); assert.strictEqual(Face.iou([0, 0, 10, 1], [50, 50, 10, 1]), 0);
+});
+const appSrc = fs.readFileSync(path.join(root, 'app.js'), 'utf8'), swSrc = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
+t('offline copy includes every file the app loads', () => {
+  for (const f of ['face.js', 'vendor/pico/facefinder', 'app.js', 'logic.js', 'content.js', 'hints.js', 'ai.js']) assert.ok(swSrc.includes("'./" + f + "'"), f + ' missing from sw.js');
+  assert.ok(appSrc.includes("fetch('vendor/pico/facefinder')"));
+});
+
 console.log(`${C.cats.length} categories, ${total} cards, ${C.spectra.length} Vibe Check scales`);
-console.log(`per game: Imposter ${perMode.i}, Forehead ${perMode.h}, Blind Rank ${perMode.r}, Bid Draft ${perMode.d}`);
+console.log(`per game: Imposter ${perMode.i}, Forehead ${perMode.h}, Blind Rank ${perMode.r}, Bid Draft ${perMode.d}, Who Am I? ${perMode.w}`);
 console.log(`${hintCount} imposter word hints`);
 console.log(`${aiCount} AI-ranked cards`);
 console.log(problems ? `${problems} problem(s)` : 'all checks passed');
