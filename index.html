@@ -461,6 +461,13 @@ body.cam-on .camvid{display:block}
 .wh-flash.no{visibility:visible;background:rgba(255,90,71,.82)}
 .wh-flash.end{visibility:visible;background:rgba(255,201,58,.95)}
 .panel.camerr{background:#ffe1dc}
+.wh-shots{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.wh-shot{position:relative;display:block;width:100%;padding:0;aspect-ratio:9/16;border:3px solid var(--ink);border-radius:14px;overflow:hidden;background:var(--ink);cursor:pointer}
+.wh-shot img{display:block;width:100%;height:100%;object-fit:cover;object-position:50% 30%}
+.wh-shottag{position:absolute;left:6px;bottom:6px;display:grid;place-items:center;width:26px;height:26px;border:2px solid var(--ink);border-radius:50%;font:900 14px/1 var(--text);color:var(--ink)}
+.wh-k-ok{background:var(--lime)}.wh-k-pass{background:var(--red)}.wh-k-time{background:var(--gold)}
+.wh-shotbig{display:grid;place-items:center;margin:2px 0 14px}
+.wh-shotbig img{display:block;max-width:100%;max-height:min(60vh,560px);border:3px solid var(--ink);border-radius:18px;background:var(--ink)}
 .panel.camerr h3{margin-bottom:6px}
 
 /* categories */

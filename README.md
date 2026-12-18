@@ -7,7 +7,7 @@ Six pass-the-phone party games in one free web app. No ads, no accounts, every c
 - **Bid Draft**: 1v1 with $10 each. Take turns to bid $1 more, jump higher or pass, build your team, then go head to head: the AI judges best pick against best pick, or a friend picks the winner.
 - **Blind Rank**: 1v1. You both rank the same cards in secret, each one the moment it shows up, with no take-backs. Whoever's list is closest to the AI's ranking wins.
 - **Forehead Frenzy**: phone on your forehead, friends give clues, tap or tilt before time runs out.
-- **Who Am I?**: a friend points the camera at you and a character pops up over your head, like a filter. Ask yes-or-no questions (or get clues) until you work out who you are. It finds your face on the phone itself: the picture is never saved or sent anywhere. No camera? The card shows on a plain screen instead.
+- **Who Am I?**: a friend points the camera at you and a character pops up over your head, like a filter. Ask yes-or-no questions (or get clues) until you work out who you are. It finds your face on the phone itself and snaps a photo for every card, with the character over your head, to save or share after the turn. Photos stay on the phone and are gone when you leave the game unless you save them; nothing is sent anywhere. No camera? The card shows on a plain screen instead.
 
 58 categories and 4,790 cards are built in, plus 210 Vibe Check scales. You can add your own categories in the app.
 

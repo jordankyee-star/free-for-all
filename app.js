@@ -63,7 +63,7 @@ const RULES = {
     'Everyone can see who you are except you, so don’t look at the screen!',
     'Ask yes-or-no questions, like “Am I a cartoon?”, until you work out who you are. Playing with clues? Then everyone else describes the character instead, without saying the name.',
     'Whoever holds the phone taps Got it when you say the name, or Pass to skip it. Get as many as you can before time runs out, then the next person guesses.'
-  ], tip: 'No camera? Play without it: the card shows on a plain screen, so hold the phone where only the others can see it. The camera picture stays on the phone. It is never saved or sent anywhere.' }
+  ], tip: 'Photos: the game snaps one for every card, with the character over your head. They stay on the phone and are gone when you leave the game, unless you save or share them. No camera? Play without it: the card shows on a plain screen, so hold the phone where only the others can see it.' }
 };
 
 /* ---------- categories ---------- */
@@ -125,7 +125,7 @@ const DEF = {
   rank: { cat: 'fastfood', size: 7 },
   vs: { p1: '', p2: '' },
   head: { cats: [], time: 60, rot: 1 },
-  who: { cats: [], time: 90, style: 'yn', cam: 'environment' }
+  who: { cats: [], time: 90, style: 'yn', cam: 'environment', photos: true }
 };
 const asArr = (v, d) => Array.isArray(v) ? v : d;
 const S = {
@@ -358,7 +358,7 @@ function wake(on) {
 }
 function stopTimers() {
   clearInterval(T.imp); clearInterval(T.hd); clearInterval(T.who); clearTimeout(T.shuf);
-  camStop();
+  camStop(); whoDropShots();
   clearTimeout(T.cd); clearTimeout(T.flash); clearTimeout(T.end); clearTimeout(T.drum); clearTimeout(T.vbr);
   wake(false);
 }
@@ -603,7 +603,8 @@ SETUP.who = () => {
   return top('Who Am I?', 'who')
     + panel('Characters', cfg.cats.length ? cfg.cats.length + ' picked' : 'mix of everything', catPicker('who', 'w', true))
     + panel('How you guess', '', `<div class="choices" role="radiogroup" aria-label="How you guess">${WHO_STYLES.map(o => choiceBtn('who.style', o, cfg.style)).join('')}</div>`)
-    + panel('Turn length', '', seg('who.time', [[60, '60 sec'], [90, '90 sec'], [120, '2 min'], [180, '3 min']]) + '<p class="note">It uses the camera if you let it. The picture stays on this phone and is never saved.</p>')
+    + panel('Turn length', '', seg('who.time', [[60, '60 sec'], [90, '90 sec'], [120, '2 min'], [180, '3 min']]))
+    + panel('Photos', '', seg('who.photos', [[true, 'Snap photos'], [false, 'No photos']]) + `<p class="note">${cfg.photos !== false ? 'One for every card, with the character over the guesser’s head. They stay on this phone and are gone when you leave the game, unless you save them.' : 'The camera picture stays on this phone. Nothing is saved or sent anywhere.'}</p>`)
     + panel('Guessers', 'optional, for a scoreboard', playerEditor())
     + cta('whoStart', "Let's go", '');
 };
@@ -1415,7 +1416,7 @@ A.hdNext = () => { S.g.phase = 'ready'; render(); window.scrollTo(0, 0); SFX.who
 // head, like a filter: everyone can see it but them. The face finder (face.js) keeps the card on their head as
 // they move. Without a camera the card shows on a plain screen instead. The picture never leaves the phone.
 const FACE = window.FFAFace;
-const WHO = { K: null, P: null, vid: null, stream: null, facing: 'environment', track: null, cv: null, cx: null, px: null, face: null, seenAt: 0, lastDet: 0, pos: null, found: null, raf: 0, els: null };
+const WHO = { shots: [], shotN: 0, K: null, P: null, vid: null, stream: null, facing: 'environment', track: null, cv: null, cx: null, px: null, face: null, seenAt: 0, lastDet: 0, pos: null, found: null, raf: 0, els: null };
 const WHO_LIVE = ['aim', 'count', 'play', 'end'];
 const whoLive = () => !!S.g && S.g.mode === 'who' && S.screen === 'game' && WHO_LIVE.indexOf(S.g.phase) >= 0;
 const camOK = () => !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia) && window.isSecureContext !== false;
@@ -1570,7 +1571,7 @@ function whoLoop(now) {
   if (!whoLive()) { WHO.raf = 0; return; }
   WHO.raf = requestAnimationFrame(whoLoop);
   const g = S.g, v = WHO.vid;
-  if (!g.nocam && WHO.K && WHO.stream && v && v.readyState >= 2 && v.videoWidth) {
+  if (!g.nocam && WHO.K && WHO.stream && v && v.readyState >= 2 && v.videoWidth >= 32 && v.videoHeight >= 32) {
     const gap = WHO.face && now - WHO.seenAt < 400 ? 40 : 110;
     if (now - WHO.lastDet >= gap) { WHO.lastDet = now; try { whoDetect(v, now); } catch (e) { /* try the next frame */ } }
   }
@@ -1593,6 +1594,129 @@ function whoDetect(v, now) {
   WHO.face = { x: WHO.facing === 'user' ? W - f.x * s : f.x * s, y: f.y * s, size: f.size * s };
   WHO.seenAt = now;
 }
+/* photos: the guesser with their character over their head, one for every card */
+// They live only in memory: gone when the game is left, unless saved or shared first. Nothing is sent anywhere.
+const SHOT_MAX = 60;
+const SHOT_KIND = { ok: ['✓', 'got it', '#bdf23f'], pass: ['✗', 'passed', '#ff5a47'], time: ['⏱', 'ran out of time', '#ffc93a'] };
+const unsavedShots = () => WHO.shots.filter(s => s.url && !s.saved).length;
+const shotCaption = s => `${s.name || 'The guesser'} as ${s.word}`;
+function whoDropShots() { WHO.shots.forEach(s => { if (s.url) URL.revokeObjectURL(s.url); }); WHO.shots = []; }
+function rrect(c, x, y, w, h, r) { c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r); c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath(); }
+// One line if it fits, else two lines as even as possible, like the card on screen.
+function shotLines(c, text, max) {
+  if (c.measureText(text).width <= max) return [text];
+  const w = text.split(' ');
+  let best = [text], bm = Infinity;
+  for (let i = 1; i < w.length; i++) {
+    const a = w.slice(0, i).join(' '), b = w.slice(i).join(' '), m = Math.max(c.measureText(a).width, c.measureText(b).width);
+    if (m < bm) { bm = m; best = [a, b]; }
+  }
+  return best;
+}
+// The camera picture as it was on screen, with the card drawn exactly where it floated.
+function whoSnap(word, kind) {
+  const g = S.g, v = WHO.vid, e = WHO.els, q = WHO.pos;
+  // No photo from a camera that isn't really sending pictures yet.
+  if (!g || !g.photos || g.nocam || !WHO.stream || !v || v.readyState < 2 || v.videoWidth < 32 || v.videoHeight < 32 || !e || !e.card || !e.card.isConnected || !q) return;
+  try {
+    const W = window.innerWidth, H = window.innerHeight, vw = v.videoWidth, vh = v.videoHeight;
+    const k0 = Math.max(W / vw, H / vh), sw = W / k0, sh = H / k0;
+    // As sharp as the camera gives it, up to 1280 pixels on the long side.
+    const P = Math.min(1 / k0, 1280 / Math.max(W, H)), ow = Math.round(W * P), oh = Math.round(H * P);
+    const cv = document.createElement('canvas');
+    cv.width = ow; cv.height = oh;
+    const c = cv.getContext('2d'), ink = '#14143c';
+    c.save();
+    if (WHO.facing === 'user') { c.translate(ow, 0); c.scale(-1, 1); }
+    c.drawImage(v, (vw - sw) / 2, (vh - sh) / 2, sw, sh, 0, 0, ow, oh);
+    c.restore();
+    // the card: its shadow, its body, then its point
+    const k = q.k * P, cw = e.card.offsetWidth * k, chh = e.card.offsetHeight * k;
+    const x0 = q.x * P - cw / 2, y0 = q.y * P - chh, bw = 4 * k, r = 24 * k, d = 15.6 * k, tx = (q.x + q.tip * q.k) * P, by = y0 + chh, s6 = 6 * k;
+    c.fillStyle = ink;
+    rrect(c, x0, y0 + s6, cw, chh, r); c.fill();
+    c.beginPath(); c.moveTo(tx - d, by + s6); c.lineTo(tx + d, by + s6); c.lineTo(tx, by + d + s6); c.closePath(); c.fill();
+    rrect(c, x0 + bw / 2, y0 + bw / 2, cw - bw, chh - bw, Math.max(0, r - bw / 2));
+    c.fillStyle = '#fff'; c.fill(); c.lineWidth = bw; c.strokeStyle = ink; c.stroke();
+    c.beginPath(); c.moveTo(tx, by - d); c.lineTo(tx + d, by); c.lineTo(tx, by + d); c.lineTo(tx - d, by); c.closePath(); c.fill();
+    c.beginPath(); c.moveTo(tx + d - bw * 0.7, by); c.lineTo(tx, by + d - bw * 0.7); c.lineTo(tx - d + bw * 0.7, by); c.lineJoin = 'miter'; c.stroke();
+    const fsz = (parseFloat(e.word.style.fontSize) || 52) * k, lh = fsz * 1.05;
+    c.font = `400 ${fsz}px "Lilita One", "Arial Rounded MT Bold", sans-serif`;
+    c.fillStyle = ink; c.textAlign = 'center'; c.textBaseline = 'middle';
+    const lines = shotLines(c, word, cw - 2 * (14 * k + bw)), mid = y0 + bw + 12 * k + (chh - 2 * bw - 26 * k) / 2;
+    lines.forEach((t, i) => c.fillText(t, x0 + cw / 2, mid + (i - (lines.length - 1) / 2) * lh));
+    // "✓ Sam got it" in the corner, and the app's name
+    const kd = SHOT_KIND[kind], label = `${kd[0]} ${g.cur || 'The guesser'} ${kd[1]}`, ph = 44 * P, px0 = 16 * P, py0 = oh - ph - 18 * P;
+    c.font = `800 ${Math.round(21 * P)}px Nunito, system-ui, sans-serif`;
+    const pw = c.measureText(label).width + 32 * P;
+    c.fillStyle = ink; rrect(c, px0, py0 + 4 * P, pw, ph, ph / 2); c.fill();
+    rrect(c, px0 + 1.5 * P, py0 + 1.5 * P, pw - 3 * P, ph - 3 * P, ph / 2 - 1.5 * P);
+    c.fillStyle = kd[2]; c.fill(); c.lineWidth = 3 * P; c.strokeStyle = ink; c.stroke();
+    c.fillStyle = ink; c.textAlign = 'left'; c.fillText(label, px0 + 16 * P, py0 + ph / 2 + P);
+    c.font = `400 ${Math.round(20 * P)}px "Lilita One", sans-serif`; c.textAlign = 'right';
+    c.fillText('Free For All', ow - 16 * P, py0 + ph / 2 + 3 * P);
+    c.fillStyle = '#fff'; c.fillText('Free For All', ow - 16 * P, py0 + ph / 2 + P);
+    const shot = { id: ++WHO.shotN, name: g.cur, word, kind, turn: g.rounds, url: '', blob: null, saved: false };
+    WHO.shots.push(shot);
+    while (WHO.shots.length > SHOT_MAX) { const o = WHO.shots.shift(); if (o.url) URL.revokeObjectURL(o.url); }
+    cv.toBlob(b => {
+      if (!b || WHO.shots.indexOf(shot) < 0) return;
+      shot.blob = b; shot.url = URL.createObjectURL(b);
+      // A turn's last photo can finish after its results are already on screen.
+      if (S.g === g && g.phase === 'results' && S.screen === 'game') render();
+    }, 'image/jpeg', 0.86);
+  } catch (err) { /* no photo this time */ }
+}
+const shotFile = s => new File([s.blob], ('who-am-i-' + (s.name || 'guesser') + '-' + s.word).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 56) + '-' + s.id + '.jpg', { type: 'image/jpeg', lastModified: Date.now() });
+// The phone's share menu (Save Image, Messages, AirDrop...). No share menu? Download them instead.
+function shareShots(list) {
+  list = list.filter(s => s.blob);
+  if (!list.length) return;
+  let files = null, can = false;
+  try { files = list.map(shotFile); can = !!(navigator.share && navigator.canShare && navigator.canShare({ files })); } catch (e) { can = false; }
+  if (can) {
+    navigator.share({ files }).then(() => { list.forEach(s => { s.saved = true; }); }, e => { if (!e || e.name !== 'AbortError') downloadShots(list); });
+    return;
+  }
+  downloadShots(list);
+}
+function downloadShots(list) {
+  list.forEach((s, i) => setTimeout(() => {
+    const a = document.createElement('a');
+    a.href = s.url; a.download = shotFile(s).name;
+    document.body.appendChild(a); a.click(); a.remove(); s.saved = true;
+  }, i * 300));
+  toast(list.length > 1 ? `Saving ${list.length} photos` : 'Photo saved');
+}
+const shotThumb = (s, from) => `<button class="wh-shot" data-a="shotOpen" data-v="${from}${s.id}" aria-label="${esc(shotCaption(s))}"><img src="${s.url}" alt=""><span class="wh-shottag wh-k-${s.kind}" aria-hidden="true">${SHOT_KIND[s.kind][0]}</span></button>`;
+function whoShotsPanel(g) {
+  const turn = g.rounds - 1, mine = WHO.shots.filter(s => s.url && s.turn === turn), all = WHO.shots.filter(s => s.url).length;
+  const every = `<button class="btn" data-a="shotAll">Every photo · ${all}</button>`;
+  if (!mine.length) return all ? `<div class="row c">${every.replace('class="btn"', 'class="btn ghost sm"')}</div>` : '';
+  return panel('Photos', 'tap one to see it big', `<div class="wh-shots">${mine.map(s => shotThumb(s, '')).join('')}</div><div class="row" style="margin-top:12px"><button class="btn go" data-a="shotSave" data-v="turn">${mine.length > 1 ? 'Save all ' + mine.length : 'Save it'}</button>${all > mine.length ? every : ''}</div>`);
+}
+A.shotOpen = v => { const from = v.charAt(0) === 'g'; S.modal = { t: 'shot', id: +(from ? v.slice(1) : v), from }; renderModal(); SFX.flip(); };
+A.shotAll = () => { S.modal = { t: 'shots' }; renderModal(); SFX.open(); };
+A.shotSave = v => {
+  const g = S.g, ready = WHO.shots.filter(s => s.blob);
+  const list = v === 'all' ? ready : v === 'turn' ? ready.filter(s => g && s.turn === g.rounds - 1) : ready.filter(s => s.id === +v);
+  SFX.pop(); buzz('pop');
+  shareShots(list);
+};
+A.shotDel = v => {
+  const s = WHO.shots.find(x => x.id === +v);
+  if (s) { if (s.url) URL.revokeObjectURL(s.url); WHO.shots = WHO.shots.filter(x => x !== s); }
+  S.modal = S.modal && S.modal.from && WHO.shots.some(x => x.url) ? { t: 'shots' } : null;
+  render(); toast('Photo deleted'); SFX.unpop();
+};
+// Leaving the game drops its photos, so say so first if some aren't saved.
+A.whoLeave = () => {
+  const n = unsavedShots();
+  if (!n) { A.setup('who'); return; }
+  S.modal = { t: 'confirm', title: 'Leave without saving?', text: `${plural(n, 'photo')} you haven’t saved will be gone.`, yes: 'whoLeaveYes', yesLabel: 'Leave anyway' };
+  renderModal();
+};
+A.whoLeaveYes = () => { S.modal = null; A.setup('who'); };
 function whoFlash(cls, text, sub) {
   const f = document.getElementById('wh-flash');
   if (f) { f.className = 'wh-flash' + (cls ? ' ' + cls : ''); f.innerHTML = text ? `<b>${esc(text)}</b>${sub ? `<small>${esc(sub)}</small>` : ''}` : ''; }
@@ -1604,7 +1728,7 @@ A.whoStart = () => {
   let ids = cfg.cats.filter(id => pool.some(c => c.id === id));
   if (!ids.length) ids = pool.map(c => c.id);
   stopTimers();
-  S.g = { mode: 'who', cats: ids, time: cfg.time, style: cfg.style, names: S.players.slice(), pi: 0, rounds: 0, scores: {}, deck: [], di: 0, word: null, res: [], phase: 'ready', lock: true, endAt: 0, cur: null, lastName: null, nocam: false, camErr: null };
+  S.g = { mode: 'who', cats: ids, time: cfg.time, style: cfg.style, names: S.players.slice(), pi: 0, rounds: 0, scores: {}, deck: [], di: 0, word: null, res: [], phase: 'ready', lock: true, endAt: 0, cur: null, lastName: null, nocam: false, camErr: null, photos: cfg.photos !== false, shown: false };
   S.mode = 'who'; go('game');
   SFX.shuffle(); buzz('deal');
   faceLoad();
@@ -1663,7 +1787,7 @@ function whoPlay() {
 function whoNext() {
   const g = S.g;
   if (g.di >= g.deck.length) { g.deck = draw(g.cats); g.di = 0; }
-  g.word = g.deck[g.di++]; g.lock = true;
+  g.word = g.deck[g.di++]; g.lock = true; g.shown = false;
   const final = g.word.w, pool = g.deck, steps = [50, 55, 60, 68, 78, 92, 110, 135];
   let i = 0;
   clearTimeout(T.shuf);
@@ -1681,7 +1805,7 @@ function whoNext() {
     if (el && el.card) el.card.classList.remove('wh-spin');
     whoSay(final);
     if (el && el.word) bump(el.word);
-    SFX.deal(); buzz('deal'); g.lock = false;
+    SFX.deal(); buzz('deal'); g.lock = false; g.shown = true;
   };
   spin();
 }
@@ -1699,7 +1823,8 @@ function whoTick() {
 function whoAnswer(ok) {
   const g = S.g;
   if (!g || g.mode !== 'who' || g.phase !== 'play' || g.lock || !g.word) return;
-  g.lock = true; g.res.push({ w: g.word.w, ok }); markUsed([g.word]); g.word = null;
+  g.lock = true; whoSnap(g.word.w, ok ? 'ok' : 'pass');
+  g.res.push({ w: g.word.w, ok }); markUsed([g.word]); g.word = null;
   const sc = document.getElementById('wh-score');
   if (sc) { sc.textContent = g.res.filter(r => r.ok).length; bump(sc); }
   whoFlash(ok ? 'ok' : 'no', ok ? 'Got it!' : 'Pass');
@@ -1714,8 +1839,9 @@ function whoEnd() {
   const g = S.g;
   clearInterval(T.who); clearTimeout(T.flash); clearTimeout(T.shuf);
   g.phase = 'end'; g.lock = true; SFX.buzzer(); buzz('buzzer');
-  const last = g.word;
-  if (last) { g.res.push({ w: last.w, ok: false, late: true }); markUsed([last]); }
+  // A card still flicking past when time ran out was never really shown, so it doesn't count.
+  const last = g.word && g.shown ? g.word : null;
+  if (last) { whoSnap(last.w, 'time'); g.res.push({ w: last.w, ok: false, late: true }); markUsed([last]); }
   g.word = null;
   whoFlash('end', 'Time!', last ? (g.cur ? g.cur + ' was ' : 'It was ') + last.w : '');
   const bot = document.getElementById('wh-bot');
@@ -1760,7 +1886,7 @@ GAME.who = () => {
       ? `<button class="btn big go" data-a="whoCam">${CAM_ICO}${err ? 'Try the camera again' : 'Start the camera'}</button><button class="btn ghost" data-a="whoNoCam">Play without the camera</button>`
       : `<section class="panel"><p>This browser can’t use the camera here, so the card shows on a plain screen. Hold the phone so only the others can see it.</p></section><button class="btn big go" data-a="whoNoCam">Start · ${g.time} seconds</button>`;
     return gtop('Who Am I?') + `<div class="stage"><p class="kick">${nm ? 'Up next' : 'Turn ' + (g.rounds + 1)}</p><h2 class="huge">${nm ? esc(nm) + ' is guessing' : 'Who’s guessing?'}</h2>
-      <section class="panel how"><p><b>Hand the phone to a friend.</b> They point the camera at ${nm ? esc(nm) : 'the guesser'}, and a character pops up over ${nm ? esc(nm) + '’s' : 'their'} head.</p><p><b>${nm ? esc(nm) + ', don’t' : 'Guesser, don’t'} look at the screen!</b> ${ask}</p><p>Whoever holds the phone taps <b>Got it</b> or <b>Pass</b>.</p></section>
+      <section class="panel how"><p><b>Hand the phone to a friend.</b> They point the camera at ${nm ? esc(nm) : 'the guesser'}, and a character pops up over ${nm ? esc(nm) + '’s' : 'their'} head.</p><p><b>${nm ? esc(nm) + ', don’t' : 'Guesser, don’t'} look at the screen!</b> ${ask}</p><p>Whoever holds the phone taps <b>Got it</b> or <b>Pass</b>.</p>${g.photos && camOK() ? '<p>📸 It snaps a photo for every card. You can save them after the turn.</p>' : ''}</section>
       ${err ? `<section class="panel camerr" role="alert"><h3>${esc(err[0])}</h3><p>${esc(err[1])}</p></section>` : ''}${go2}</div>`;
   }
   const ok = g.res.filter(r => r.ok).length, nextNm = g.names.length ? g.names[g.pi % g.names.length] : null;
@@ -1768,7 +1894,7 @@ GAME.who = () => {
   const board = keys.length > 1 ? panel('Scoreboard', '', `<ol class="board">${keys.map(k => `<li><span>${esc(k)}</span><b>${g.scores[k]}</b></li>`).join('')}</ol>`) : '';
   return gtop('Who Am I?') + `<div class="stage" style="justify-content:flex-start"><p class="kick">${g.lastName ? esc(g.lastName) + '’s turn' : 'Turn over'}</p><h2 class="huge">${plural(ok, 'point')}</h2>
     <ul class="res">${g.res.map(r => `<li class="${r.ok ? 'ok' : 'no'}"><span aria-hidden="true">${r.ok ? '✓' : '✗'}</span>${esc(r.w)}${r.late ? ' <small>(time ran out)</small>' : ''}</li>`).join('') || '<li class="no">No cards this turn</li>'}</ul>
-    ${board}<div class="acts"><button class="btn big go" data-a="whoNext">${nextNm ? 'Next up: ' + esc(nextNm) : 'Next turn'}</button><button class="btn ghost" data-a="setup" data-v="who">Change characters</button></div></div>`;
+    ${whoShotsPanel(g)}${board}<div class="acts"><button class="btn big go" data-a="whoNext">${nextNm ? 'Next up: ' + esc(nextNm) : 'Next turn'}</button><button class="btn ghost" data-a="whoLeave">Change characters</button></div></div>`;
 };
 // iPhones stop the camera while the app is in the background: start it again on the way back.
 document.addEventListener('visibilitychange', () => {
@@ -1785,7 +1911,11 @@ A.rules = v => { S.modal = { t: 'rules', m: v }; renderModal(); SFX.open(); };
 A.closeModal = () => { S.modal = null; renderModal(); };
 A.sound = () => { S.sound = !S.sound; store.set('sound', S.sound); if (S.sound) { audioUnlock(); SFX.ok(); } render(); };
 A.vib = () => { S.buzz = !S.buzz; store.set('buzz', S.buzz); if (S.buzz) buzz('ok'); render(); };
-A.quit = () => { S.modal = { t: 'confirm', title: 'Quit this game?', text: 'You will go back to the setup screen.', yes: 'quitYes', yesLabel: 'Quit game' }; renderModal(); };
+A.quit = () => {
+  const n = S.g && S.g.mode === 'who' ? unsavedShots() : 0;
+  S.modal = { t: 'confirm', title: 'Quit this game?', text: n ? `You will go back to the setup screen, and ${plural(n, 'photo')} you haven’t saved will be gone.` : 'You will go back to the setup screen.', yes: 'quitYes', yesLabel: 'Quit game' };
+  renderModal();
+};
 A.quitYes = () => { stopTimers(); S.modal = null; S.g = null; S.screen = 'setup'; render(); window.scrollTo(0, 0); SFX.unpop(); };
 A.opt = v => {
   const i = v.indexOf(':'), path = v.slice(0, i), raw = v.slice(i + 1), parts = path.split('.');
@@ -1890,6 +2020,16 @@ const MODAL = {
     return `<div class="sheet-head"><h2>Categories</h2><input type="search" class="find" id="find-cats-${m.mode}" data-filter="tiles-${m.mode}" placeholder="Search ${cats.length} categories" aria-label="Search categories" autocomplete="off"></div>
       <div class="tiles" id="tiles-${m.mode}">${tile('catMix', m.mode, !sel.length, '🎲', 'Mix of everything', 'All ' + cats.length, 'mix of everything')}${cats.map(c => tile('catPick', m.mode + ':' + c.id, sel.indexOf(c.id) >= 0, c.emoji, c.name, plural(c.items.length, 'card'), c.name.toLowerCase())).join('')}</div>
       <div class="sheet-cta"><button class="btn big go" data-a="closeModal">${sel.length ? 'Done · ' + plural(sel.length, 'category', 'categories') : 'Done · mix of everything'}</button></div>`;
+  },
+  shot: m => {
+    const s = WHO.shots.find(x => x.id === m.id);
+    if (!s || !s.url) return '<h2>That photo is gone</h2>';
+    return `<h2>${esc(shotCaption(s))}</h2><div class="wh-shotbig"><img src="${s.url}" alt="${esc(shotCaption(s))}"></div><div class="row"><button class="btn go" data-a="shotSave" data-v="${s.id}">Save or share</button><button class="btn" data-a="shotDel" data-v="${s.id}">Delete</button>${m.from ? '<button class="btn" data-a="shotAll">All photos</button>' : ''}</div>`;
+  },
+  shots: () => {
+    const list = WHO.shots.filter(s => s.url);
+    if (!list.length) return '<h2>No photos yet</h2>';
+    return `<h2>Every photo</h2><div class="wh-shots">${list.slice().reverse().map(s => shotThumb(s, 'g')).join('')}</div><div class="sheet-cta"><button class="btn big go" data-a="shotSave" data-v="all">Save all ${list.length}</button></div>`;
   },
   restore: () => `<h2>Restore a backup</h2><p class="note" style="margin:0">Paste a backup you copied earlier. Its categories and players get merged in.</p><label for="rs-text">Backup</label><textarea id="rs-text" placeholder="Paste here"></textarea><div class="row"><button class="btn go" data-a="doRestore">Restore</button></div>`
 };
