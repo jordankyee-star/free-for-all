@@ -63,7 +63,7 @@ h1,h2,h3,p,ol,ul{margin:0}
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:11px 18px;border:3px solid var(--ink);border-radius:16px;background:#fff;color:var(--ink);font:800 17px/1.15 var(--text);box-shadow:0 5px 0 var(--ink);cursor:pointer;text-align:center;transition:transform .07s,box-shadow .07s;-webkit-user-select:none;user-select:none}
 .btn:active{transform:translateY(3px);box-shadow:0 2px 0 var(--ink)}
 .btn.go{background:var(--c)}
-.btn.big{width:100%;min-height:62px;font-size:20px;border-radius:18px}
+.btn.big{width:100%;min-height:62px;font-size:20px;border-radius:18px;overflow-wrap:anywhere}
 .btn.sm{min-height:44px;padding:8px 13px;font-size:15px;border-radius:13px;box-shadow:0 3px 0 var(--ink)}
 .btn.ghost{background:transparent;color:#fff;border-color:rgba(255,255,255,.8);box-shadow:none}
 .btn.ghost:active{transform:none;background:rgba(255,255,255,.14)}
@@ -424,7 +424,8 @@ button.slot .st{font-weight:700;opacity:.85}
 .res{list-style:none;padding:0;display:grid;gap:6px}
 .res li{display:flex;gap:10px;align-items:center;padding:8px 12px;border-radius:12px;font-weight:800}
 .res li.ok{background:var(--lime);color:var(--ink)}
-.res li.no{background:rgba(255,255,255,.12);color:#fff;text-decoration:line-through;text-decoration-color:rgba(255,255,255,.6)}
+.res li.no{background:rgba(255,255,255,.12);color:#fff}
+.res s{text-decoration-color:rgba(255,255,255,.6)}
 .res li span{font:900 18px var(--text);width:20px}
 .res li small{font-weight:700;opacity:.85}
 /* Who Am I?: the camera fills the screen and the character card rides on the guesser's head */
@@ -462,6 +463,9 @@ body.cam-on .camvid{display:block}
 .wh-flash.end{visibility:visible;background:rgba(255,201,58,.95)}
 .panel.camerr{background:#ffe1dc}
 .wh-shots{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.wh-strip{display:flex;gap:8px;margin:0 -16px;padding:3px 16px;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:thin}
+.wh-strip .wh-shot{flex:0 0 clamp(84px,29%,120px)}
+.wh-strip~.row .btn{padding-left:12px;padding-right:12px}
 .wh-shot{position:relative;display:block;width:100%;padding:0;aspect-ratio:9/16;border:3px solid var(--ink);border-radius:14px;overflow:hidden;background:var(--ink);cursor:pointer}
 .wh-shot img{display:block;width:100%;height:100%;object-fit:cover;object-position:50% 30%}
 .wh-shottag{position:absolute;left:6px;bottom:6px;display:grid;place-items:center;width:26px;height:26px;border:2px solid var(--ink);border-radius:50%;font:900 14px/1 var(--text);color:var(--ink)}

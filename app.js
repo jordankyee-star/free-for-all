@@ -1286,7 +1286,7 @@ GAME.head = () => {
   const keys = Object.keys(g.scores).sort((a, b) => g.scores[b] - g.scores[a]);
   const board = keys.length > 1 ? panel('Scoreboard', '', `<ol class="board">${keys.map(k => `<li><span>${esc(k)}</span><b>${g.scores[k]}</b></li>`).join('')}</ol>`) : '';
   return gtop('Forehead Frenzy') + `<div class="stage" style="justify-content:flex-start"><p class="kick">${g.lastName ? esc(g.lastName) + "'s round" : 'Round over'}</p><h2 class="huge">${plural(ok, 'point')}</h2>
-    <ul class="res">${g.res.map(r => `<li class="${r.ok ? 'ok' : 'no'}"><span aria-hidden="true">${r.ok ? '✓' : '✗'}</span>${esc(r.w)}</li>`).join('') || '<li class="no">No cards this round</li>'}</ul>
+    <ul class="res">${g.res.map(r => `<li class="${r.ok ? 'ok' : 'no'}"><span aria-hidden="true">${r.ok ? '✓' : '✗'}</span>${r.ok ? esc(r.w) : `<s>${esc(r.w)}</s>`}</li>`).join('') || '<li class="no">No cards this round</li>'}</ul>
     ${board}<div class="acts"><button class="btn big go" data-a="hdNext">${nextNm ? 'Next up: ' + esc(nextNm) : 'Next round'}</button><button class="btn ghost" data-a="setup" data-v="head">Change categories</button></div></div>`;
 };
 function layoutStage() {
@@ -1596,7 +1596,7 @@ function whoDetect(v, now) {
 }
 /* photos: the guesser with their character over their head, one for every card */
 // They live only in memory: gone when the game is left, unless saved or shared first. Nothing is sent anywhere.
-const SHOT_MAX = 60;
+const SHOT_MAX = 100;
 const SHOT_KIND = { ok: ['✓', 'got it', '#bdf23f'], pass: ['✗', 'passed', '#ff5a47'], time: ['⏱', 'ran out of time', '#ffc93a'] };
 const unsavedShots = () => WHO.shots.filter(s => s.url && !s.saved).length;
 const shotCaption = s => `${s.name || 'The guesser'} as ${s.word}`;
@@ -1645,20 +1645,22 @@ function whoSnap(word, kind) {
     c.fillStyle = ink; c.textAlign = 'center'; c.textBaseline = 'middle';
     const lines = shotLines(c, word, cw - 2 * (14 * k + bw)), mid = y0 + bw + 12 * k + (chh - 2 * bw - 26 * k) / 2;
     lines.forEach((t, i) => c.fillText(t, x0 + cw / 2, mid + (i - (lines.length - 1) / 2) * lh));
-    // "✓ Sam got it" in the corner, and the app's name
+    // "✓ Sam got it" along the bottom, in smaller letters if a long name needs the room
     const kd = SHOT_KIND[kind], label = `${kd[0]} ${g.cur || 'The guesser'} ${kd[1]}`, ph = 44 * P, px0 = 16 * P, py0 = oh - ph - 18 * P;
-    c.font = `800 ${Math.round(21 * P)}px Nunito, system-ui, sans-serif`;
-    const pw = c.measureText(label).width + 32 * P;
+    const tagFont = z => { c.font = `800 ${z.toFixed(1)}px Nunito, system-ui, sans-serif`; return c.measureText(label).width; };
+    const room = ow - 64 * P, wide = tagFont(21 * P), pw = (wide > room ? tagFont(21 * P * room / wide) : wide) + 32 * P;
     c.fillStyle = ink; rrect(c, px0, py0 + 4 * P, pw, ph, ph / 2); c.fill();
     rrect(c, px0 + 1.5 * P, py0 + 1.5 * P, pw - 3 * P, ph - 3 * P, ph / 2 - 1.5 * P);
     c.fillStyle = kd[2]; c.fill(); c.lineWidth = 3 * P; c.strokeStyle = ink; c.stroke();
     c.fillStyle = ink; c.textAlign = 'left'; c.fillText(label, px0 + 16 * P, py0 + ph / 2 + P);
+    // The app's name goes in the top corner: the card always stays below the bar that's there during a turn.
     c.font = `400 ${Math.round(20 * P)}px "Lilita One", sans-serif`; c.textAlign = 'right';
-    c.fillText('Free For All', ow - 16 * P, py0 + ph / 2 + 3 * P);
-    c.fillStyle = '#fff'; c.fillText('Free For All', ow - 16 * P, py0 + ph / 2 + P);
+    c.lineJoin = 'round'; c.lineWidth = 5 * P; c.strokeText('Free For All', ow - 16 * P, 28 * P);
+    c.fillStyle = '#fff'; c.fillText('Free For All', ow - 16 * P, 28 * P);
     const shot = { id: ++WHO.shotN, name: g.cur, word, kind, turn: g.rounds, url: '', blob: null, saved: false };
     WHO.shots.push(shot);
-    while (WHO.shots.length > SHOT_MAX) { const o = WHO.shots.shift(); if (o.url) URL.revokeObjectURL(o.url); }
+    // Full? Let go of one that's already saved, or else the oldest.
+    while (WHO.shots.length > SHOT_MAX) { const o = WHO.shots.splice(Math.max(0, WHO.shots.findIndex(s => s.saved)), 1)[0]; if (o.url) URL.revokeObjectURL(o.url); }
     cv.toBlob(b => {
       if (!b || WHO.shots.indexOf(shot) < 0) return;
       shot.blob = b; shot.url = URL.createObjectURL(b);
@@ -1668,17 +1670,15 @@ function whoSnap(word, kind) {
   } catch (err) { /* no photo this time */ }
 }
 const shotFile = s => new File([s.blob], ('who-am-i-' + (s.name || 'guesser') + '-' + s.word).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 56) + '-' + s.id + '.jpg', { type: 'image/jpeg', lastModified: Date.now() });
-// The phone's share menu (Save Image, Messages, AirDrop...). No share menu? Download them instead.
+// iPhones save pictures from the share menu (Save Image). On other phones a download is the sure way to save them, so
+// sharing gets a button of its own there, one photo at a time (Chrome refuses more than 10).
+const canShareShot = s => { try { return !!(s.blob && navigator.share && navigator.canShare && navigator.canShare({ files: [shotFile(s)] })); } catch (e) { return false; } };
 function shareShots(list) {
-  list = list.filter(s => s.blob);
+  navigator.share({ files: list.map(shotFile) }).then(() => { list.forEach(s => { s.saved = true; }); }, e => { if (!e || e.name !== 'AbortError') downloadShots(list); });
+}
+function saveShots(list) {
   if (!list.length) return;
-  let files = null, can = false;
-  try { files = list.map(shotFile); can = !!(navigator.share && navigator.canShare && navigator.canShare({ files })); } catch (e) { can = false; }
-  if (can) {
-    navigator.share({ files }).then(() => { list.forEach(s => { s.saved = true; }); }, e => { if (!e || e.name !== 'AbortError') downloadShots(list); });
-    return;
-  }
-  downloadShots(list);
+  if (isIOS() && canShareShot(list[0])) shareShots(list); else downloadShots(list);
 }
 function downloadShots(list) {
   list.forEach((s, i) => setTimeout(() => {
@@ -1693,7 +1693,9 @@ function whoShotsPanel(g) {
   const turn = g.rounds - 1, mine = WHO.shots.filter(s => s.url && s.turn === turn), all = WHO.shots.filter(s => s.url).length;
   const every = `<button class="btn" data-a="shotAll">Every photo · ${all}</button>`;
   if (!mine.length) return all ? `<div class="row c">${every.replace('class="btn"', 'class="btn ghost sm"')}</div>` : '';
-  return panel('Photos', 'tap one to see it big', `<div class="wh-shots">${mine.map(s => shotThumb(s, '')).join('')}</div><div class="row" style="margin-top:12px"><button class="btn go" data-a="shotSave" data-v="turn">${mine.length > 1 ? 'Save all ' + mine.length : 'Save it'}</button>${all > mine.length ? every : ''}</div>`);
+  // Say so well before it is full: a turn can add ten or more.
+  const full = WHO.shots.length >= SHOT_MAX - 20 ? `<p class="note">That’s ${WHO.shots.length} of the ${SHOT_MAX} photos the game can hold. After that, new ones push out the oldest, so save the ones you like.</p>` : '';
+  return panel('Photos', mine.length > 3 ? 'swipe for more, tap to see one big' : 'tap one to see it big', `<div class="wh-strip">${mine.map(s => shotThumb(s, '')).join('')}</div>${full}<div class="row" style="margin-top:12px"><button class="btn go" data-a="shotSave" data-v="turn">${mine.length > 1 ? 'Save all ' + mine.length : 'Save it'}</button>${all > mine.length ? every : ''}</div>`);
 }
 A.shotOpen = v => { const from = v.charAt(0) === 'g'; S.modal = { t: 'shot', id: +(from ? v.slice(1) : v), from }; renderModal(); SFX.flip(); };
 A.shotAll = () => { S.modal = { t: 'shots' }; renderModal(); SFX.open(); };
@@ -1701,13 +1703,23 @@ A.shotSave = v => {
   const g = S.g, ready = WHO.shots.filter(s => s.blob);
   const list = v === 'all' ? ready : v === 'turn' ? ready.filter(s => g && s.turn === g.rounds - 1) : ready.filter(s => s.id === +v);
   SFX.pop(); buzz('pop');
-  shareShots(list);
+  saveShots(list);
+};
+A.shotShare = v => {
+  const s = WHO.shots.find(x => x.id === +v);
+  if (!s) return;
+  SFX.pop(); buzz('pop');
+  if (canShareShot(s)) shareShots([s]); else downloadShots([s]);
 };
 A.shotDel = v => {
   const s = WHO.shots.find(x => x.id === +v);
   if (s) { if (s.url) URL.revokeObjectURL(s.url); WHO.shots = WHO.shots.filter(x => x !== s); }
   S.modal = S.modal && S.modal.from && WHO.shots.some(x => x.url) ? { t: 'shots' } : null;
-  render(); toast('Photo deleted'); SFX.unpop();
+  // Keep the row of photos where it was swiped to.
+  const row = document.querySelector('.wh-strip'), at = row ? row.scrollLeft : 0;
+  render();
+  if (at) { const r2 = document.querySelector('.wh-strip'); if (r2) r2.scrollLeft = at; }
+  toast('Photo deleted'); SFX.unpop();
 };
 // Leaving the game drops its photos, so say so first if some aren't saved.
 A.whoLeave = () => {
@@ -1893,8 +1905,8 @@ GAME.who = () => {
   const keys = Object.keys(g.scores).sort((a, b) => g.scores[b] - g.scores[a]);
   const board = keys.length > 1 ? panel('Scoreboard', '', `<ol class="board">${keys.map(k => `<li><span>${esc(k)}</span><b>${g.scores[k]}</b></li>`).join('')}</ol>`) : '';
   return gtop('Who Am I?') + `<div class="stage" style="justify-content:flex-start"><p class="kick">${g.lastName ? esc(g.lastName) + '’s turn' : 'Turn over'}</p><h2 class="huge">${plural(ok, 'point')}</h2>
-    <ul class="res">${g.res.map(r => `<li class="${r.ok ? 'ok' : 'no'}"><span aria-hidden="true">${r.ok ? '✓' : '✗'}</span>${esc(r.w)}${r.late ? ' <small>(time ran out)</small>' : ''}</li>`).join('') || '<li class="no">No cards this turn</li>'}</ul>
-    ${whoShotsPanel(g)}${board}<div class="acts"><button class="btn big go" data-a="whoNext">${nextNm ? 'Next up: ' + esc(nextNm) : 'Next turn'}</button><button class="btn ghost" data-a="whoLeave">Change characters</button></div></div>`;
+    <ul class="res">${g.res.map(r => `<li class="${r.ok ? 'ok' : 'no'}"><span aria-hidden="true">${r.ok ? '✓' : '✗'}</span>${r.ok ? esc(r.w) : `<s>${esc(r.w)}</s>`}${r.late ? ' <small>(time ran out)</small>' : ''}</li>`).join('') || '<li class="no">No cards this turn</li>'}</ul>
+    ${whoShotsPanel(g)}${board}<button class="btn ghost" data-a="whoLeave">Change characters</button></div>` + cta('whoNext', nextNm ? 'Next up: ' + nextNm : 'Next turn', '');
 };
 // iPhones stop the camera while the app is in the background: start it again on the way back.
 document.addEventListener('visibilitychange', () => {
@@ -2024,7 +2036,8 @@ const MODAL = {
   shot: m => {
     const s = WHO.shots.find(x => x.id === m.id);
     if (!s || !s.url) return '<h2>That photo is gone</h2>';
-    return `<h2>${esc(shotCaption(s))}</h2><div class="wh-shotbig"><img src="${s.url}" alt="${esc(shotCaption(s))}"></div><div class="row"><button class="btn go" data-a="shotSave" data-v="${s.id}">Save or share</button><button class="btn" data-a="shotDel" data-v="${s.id}">Delete</button>${m.from ? '<button class="btn" data-a="shotAll">All photos</button>' : ''}</div>`;
+    const sharing = !isIOS() && canShareShot(s);
+    return `<h2>${esc(shotCaption(s))}</h2><div class="wh-shotbig"><img src="${s.url}" alt="${esc(shotCaption(s))}"></div><div class="row"><button class="btn go" data-a="shotSave" data-v="${s.id}">${isIOS() ? 'Save or share' : 'Save'}</button>${sharing ? `<button class="btn" data-a="shotShare" data-v="${s.id}">Share</button>` : ''}<button class="btn" data-a="shotDel" data-v="${s.id}">Delete</button>${m.from ? '<button class="btn" data-a="shotAll">All photos</button>' : ''}</div>`;
   },
   shots: () => {
     const list = WHO.shots.filter(s => s.url);
