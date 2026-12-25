@@ -215,14 +215,54 @@ t('face finder merges overlapping hits', () => {
   assert.strictEqual(Face.iou([0, 0, 10, 1], [0, 0, 10, 1]), 1); assert.strictEqual(Face.iou([0, 0, 10, 1], [50, 50, 10, 1]), 0);
 });
 const appSrc = fs.readFileSync(path.join(root, 'app.js'), 'utf8'), swSrc = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
+
+// ---- the Who Am I? pictures: every one belongs to a card, enough per category, and only from the sites sw.js saves ----
+vm.runInNewContext(fs.readFileSync(path.join(root, 'pics.js'), 'utf8'), sandbox);
+const PICS = sandbox.window.FFA_PICS;
+let picCount = 0;
+const hostRe = new RegExp((swSrc.match(/PIC_HOST = \/(.+)\/;/) || [])[1] || 'none');
+for (const id of PICS.decks) {
+  const c = C.cats.find(x => x.id === id);
+  if (!c || !c.m.includes('w')) { bad(`pics: ${id} is not a Who Am I? category`); continue; }
+  const items = c.items.split('|').map(s => s.trim()), cards = PICS.cards(id);
+  picCount += cards.length;
+  if (new Set(cards).size !== cards.length) bad(`pics ${id}: a card is listed twice`);
+  if (cards.length < MIN.w) bad(`pics ${id}: only ${cards.length} pictures`);
+  for (const w of cards) {
+    if (!items.includes(w)) { bad(`pics ${id}: no card called "${w}"`); continue; }
+    const i = PICS.info(id, w);
+    let u = null, p = null;
+    try { u = new URL(i.url); p = new URL(i.page); } catch (e) { bad(`pics ${id}: bad address for "${w}"`); continue; }
+    if (u.protocol !== 'https:' || p.protocol !== 'https:' || !hostRe.test(u.hostname) || /undefined|\s/.test(i.url + i.page) || !i.site) bad(`pics ${id}: odd address for "${w}": ${i.url}`);
+  }
+  if (PICS.info(id, 'Not A Card') !== null) bad(`pics ${id}: a picture for a card that doesn't exist`);
+}
+for (const c of C.cats) if (c.m.includes('w') && !PICS.decks.includes(c.id)) bad(`pics: none for ${c.id}`);
+t('the categories Who Am I? starts with exist', () => {
+  const first = JSON.parse((appSrc.match(/WHO_FIRST = (\[[^\]]+\])/) || [])[1].replace(/'/g, '"'));
+  assert.ok(first.length && first.every(id => PICS.decks.includes(id)));
+});
 t('offline copy includes every file the app loads', () => {
-  for (const f of ['face.js', 'vendor/pico/facefinder', 'app.js', 'logic.js', 'content.js', 'hints.js', 'ai.js']) assert.ok(swSrc.includes("'./" + f + "'"), f + ' missing from sw.js');
+  for (const f of ['face.js', 'pics.js', 'vendor/pico/facefinder', 'app.js', 'logic.js', 'content.js', 'hints.js', 'ai.js']) assert.ok(swSrc.includes("'./" + f + "'"), f + ' missing from sw.js');
   assert.ok(appSrc.includes("fetch('vendor/pico/facefinder')"));
+});
+
+// A rule for a bare name like .end{...} also hits everything that uses "end" as a state, like .wh-flash.end. That has squashed screens before.
+t('no style name is shared by accident', () => {
+  const css = fs.readFileSync(path.join(root, 'index.html'), 'utf8').match(/<style>([\s\S]*?)<\/style>/)[1].replace(/\/\*[\s\S]*?\*\//g, '');
+  const bare = new Set(), state = new Map();
+  for (const m of css.matchAll(/([^{}]+)\{/g)) for (const s of m[1].split(',').map(x => x.trim())) {
+    if (/^\.[\w-]+$/.test(s)) bare.add(s.slice(1));
+    for (const part of s.split(/[\s>+~]+/)) [...part.matchAll(/\.([\w-]+)/g)].slice(1).forEach(x => state.set(x[1], part));
+  }
+  bare.delete('c'); // .c only centres text, whatever it's on
+  assert.deepStrictEqual([...bare].filter(c => state.has(c)).map(c => `.${c} and ${state.get(c)}`), []);
 });
 
 console.log(`${C.cats.length} categories, ${total} cards, ${C.spectra.length} Vibe Check scales`);
 console.log(`per game: Imposter ${perMode.i}, Forehead ${perMode.h}, Blind Rank ${perMode.r}, Bid Draft ${perMode.d}, Who Am I? ${perMode.w}`);
 console.log(`${hintCount} imposter word hints`);
 console.log(`${aiCount} AI-ranked cards`);
+console.log(`${picCount} Who Am I? pictures`);
 console.log(problems ? `${problems} problem(s)` : 'all checks passed');
 process.exit(problems ? 1 : 0);
